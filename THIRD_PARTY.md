@@ -12,7 +12,7 @@ following parts; their own license files are kept in their folders.
 | WSJT-X decoders (FT8 / FT4 / WSPR) | `FT_src/`, `win64/libftx.dll` | Joe Taylor, K1JT, and the WSJT-X team | GPL-3.0 (`FT_src/COPYING`) |
 | JS8Call core | `JS8_src/`, `js8/`, `win64/libjs8.dll` | Jordan Sherer, KN4CRD, and the JS8Call developers | GPL-3.0 |
 | FreeDV / codec2 / RADE | `FreeDV_src/`, `win64/libfdv.dll`, `win64/libcodec2.dll` | David Rowe, VK5DGR, and contributors | LGPL-2.1 (codec2), BSD-2-Clause (RADE) |
-| FFTW 3.3.5 | `win64/libfftw3*.dll`, `fftw3.h` | M. Frigo, S. G. Johnson | GPL-2.0-or-later |
+| FFTW 3.3.5 | `win64/libfftw3-3.dll`, `WDSP_src/fftw3.h` | M. Frigo, S. G. Johnson | GPL-2.0-or-later |
 | PortAudio v19.7 | `win64/libportaudio.dll`, `portaudio_win/` | Ross Bencina, Phil Burk and contributors | MIT |
 | Opus | `win64/libopus.dll` | Xiph.Org Foundation and contributors | BSD-3-Clause |
 | ONNX Runtime | `onnxruntime/`, `win64/onnxruntime.dll` | Microsoft | MIT (`onnxruntime/LICENSE`) |

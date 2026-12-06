@@ -54,12 +54,6 @@ DSP
   DeepFilterNet_LICENSE.txt, DeepFilterNet_LICENSE-APACHE.txt, DeepFilterNet_LICENSE-MIT.txt
                        лицензии libDF и модели, без изменений.
 
-Больше не используются (остались от старой сборки с DttSP; оставлены, не мешают)
-  libfftw3f-3.dll      FFTW 3.3.5 x64, одинарная точность - сейчас его никто не загружает.
-  libfftw3f-3.def      список его функций, которые использовал DttSP.
-  fftw3.h              заголовок FFTW той сборки (в WDSP_src есть свой).
-
-
 Что нужно на компьютере (не в этой папке)
 -----------------------------------------
 - Драйвер FTDI (CDM) для Micron-TRX: программа берет 64-битный ftd2xx.dll из

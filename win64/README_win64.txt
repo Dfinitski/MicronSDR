@@ -54,12 +54,6 @@ Neural networks (loaded at run time; without them only that function is off)
   DeepFilterNet_LICENSE.txt, DeepFilterNet_LICENSE-APACHE.txt, DeepFilterNet_LICENSE-MIT.txt
                        the licenses of libDF and the model, unchanged.
 
-Not used any more (left from the old DttSP build; kept, harmless)
-  libfftw3f-3.dll      FFTW 3.3.5 x64, single precision - nothing imports it now.
-  libfftw3f-3.def      the list of its functions DttSP used.
-  fftw3.h              the FFTW header of that build (WDSP_src has its own).
-
-
 What the computer needs (not in this folder)
 --------------------------------------------
 - The FTDI driver (CDM) of Micron-TRX: the program takes the 64-bit ftd2xx.dll from
