@@ -1,12 +1,105 @@
 # MicronSDR
 
-The control program of the **Micron-TRX** transceiver (N7DDC) for Windows x64:
-the receiver and transmitter DSP, the panorama and waterfall, the WB wideband
-bandscope (0 .. 38.4 MHz), CW / RTTY / FT8 / FT4 / WSPR / JS8 / FreeDV, TCI, CAT,
-the noise reduction NNR / DFNNR / NR2, and the remote mode with
-**micron-server** (a separate project).
+The control program of the **Micron-TRX** transceiver and the **SDR-Micron** receiver (N7DDC) for
+Windows x64: the receiver and transmitter DSP, the panorama and waterfall, the wideband bandscope,
+the digital modes built in, and remote work with the radio over the network or the internet
+through **micron-server**.
 
 Russian version: [README_ru.md](README_ru.md).
+
+![MicronSDR: the panorama, the waterfall and the WB wideband bandscope, in the remote mode](docs/screenshot.png)
+
+## Devices
+
+The radio is connected by USB (FTDI FT232H, the FTDI driver of Windows), or reached through
+micron-server (below). The device is chosen in Options -> SDR.
+
+**Micron-TRX - the transceiver**
+- The panorama is the band scope of the transceiver itself: 48 kHz .. 1.536 MHz wide, up to
+  40 frames a second, with a smooth waterfall (Qt 6 / Direct3D 11), its speed and time scale, the
+  3D panorama and the band plan over it.
+- **WB** - the wideband bandscope 0 .. 38.4 MHz from the second receiver of the transceiver,
+  zoom and pan with the waterfall kept, double click to tune.
+- Two receivers (VFO A / VFO B, RX2, split, RIT / XIT), ATT / LNA with ATT Auto, BPF bypass.
+- The transmitter: Drive, TUNE, TONE (two-tone test), MOX, DUP (the receiver during the
+  transmission), MON, the TX spectrum on the panorama, power and SWR.
+- **PureSignal** (PS) - the adaptive predistortion of the power amplifier.
+- The firmware of the transceiver is updated from the program (Options -> Firmware).
+
+**SDR-Micron - the receiver**
+- The same program without the transmitter: the panorama is made from its 192 kHz IQ
+  (the receiver in the middle of the screen), all receive modes, the noise reduction and the
+  digital-mode decoders.
+
+**For both**
+- The receiver: AGC (off / long / slow / med / fast), filters by mode (buttons and variable),
+  squelch, the RX equalizer, binaural (BIN).
+- The noise reduction: NB, NB2, ANF and the NR button with three methods - **NNR** (the neural
+  network of WDSP), **DFNNR** (DeepFilterNet3) and **NR2** (spectral, with the AetherSDR
+  settings); the right click opens their settings window.
+- The S-meter (separate window), the calibration of the frequency and the levels, the station
+  memory panel, the frequency history, the recorder / player (REC / PLAY).
+- Spots on the panorama: DX cluster, POTA, SOTA, PSK Reporter.
+- External control: **TCI** (loggers, WSJT-X and others through TCI), **CAT** (serial port),
+  **VAC** (the audio to and from other programs).
+- The look: the Deep Ocean theme (colours in themes/, styles in styles/); English and Russian.
+
+## Modulations
+
+| | Receive | Transmit |
+|---|---|---|
+| AM | yes | yes |
+| SAM (synchronous AM) | yes | as AM |
+| LSB / USB | yes | yes |
+| NFM | yes | yes |
+| DIGL / DIGU (data, for digital modes) | yes | yes |
+| CW (and CW reverse) | yes | yes: the keyer of the transceiver, the paddle, the CW messages (macros) |
+| FreeDV (FDV) | yes | yes |
+
+The transmitter processing (WDSP): the microphone gain, the equalizer, the compressor, the
+leveler and the ALC, the AM carrier level; the transmit filter follows the mode.
+
+## Digital modes in the program (no external software)
+
+- **FT8 / FT4 / WSPR** (FTX button) - the decoders and encoders of WSJT-X, receive and transmit:
+  the waterfall of the audio, the decoded list, the countries of the callsigns, the QSO by
+  clicks, PSK Reporter / wsprnet.org reports, the log and QRZ.com.
+- **JS8** (JS8 button) - the decoder of JS8Call, receive and transmit, all speeds.
+- **FreeDV** (mode FDV) - RADE V1 and codec2 1600 / 700D / 700E, receive and transmit; the
+  filters are the band of the sub-mode; the callsign at the end of each over (RADE) or in the
+  text channel.
+- **CW decoder** (CWD) - three decoders: GGM (ggmorse), DFT and **DeepCW** (a neural network);
+  the speed and the tone found automatically.
+- **RTTY decoder** (RTD) - 45.45 baud / 170 Hz, the neural network **DeepRTTY**; the receiver
+  filter around the signal.
+- **CW messages** (CWM) - the macros sent by the keyer of the transceiver.
+
+## Remote work through micron-server
+
+**micron-server** is a separate program next to the radio: on a Windows or Linux computer, a
+small board (Radxa) or an old Android phone with the transceiver on its USB (OTG). MicronSDR
+connects to it instead of the USB, with the orange button right of Start, and works almost as
+with the radio on the desk.
+
+- **The local network**: the servers are found by themselves (their name, callsign, location,
+  antenna, who is connected); a password for listening and a master password for transmitting.
+- **The internet**: a station at **micronsdr.com/CALLSIGN** through the relay - no open port and
+  no public address at home; the connection is encrypted (wss://). The same station also opens in
+  a browser (the web client).
+- **What the server does**: the receiver (demodulation, filters, AGC) runs there, the program
+  gets the audio (Opus, about 20 kbit/s) and the panorama of exactly the part it shows, one point
+  per pixel, 15 frames a second (about 50 - 100 kbit/s). The waterfall, the noise reduction and
+  the decoders work on that in the program as on USB.
+- **WB in the remote mode**: the server sweeps its second receiver over the range the window
+  shows and sends only the result.
+- **Transmitting**: the microphone is processed in the program (equalizer, compressor, leveler)
+  and sent to the server, which modulates and limits it; CW messages are timed by the server;
+  TUNE and TONE work; the server stops a transmission when the link is lost.
+- **Public stations**: one operator controls, the others watch and listen (the band, the mode and
+  the panorama follow the operator); a queue and a time limit per operator; the owner's master
+  password takes the control at once.
+- In the remote mode there is no PureSignal, no second receiver and no binaural (the server
+  sends the audio, not the IQ).
 
 ## Origin and license
 
