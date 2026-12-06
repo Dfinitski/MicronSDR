@@ -945,6 +945,9 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   v404, the release: the remote list (Start -> remote) asks micronsdr.com for its stations by
   default, as when it was entered once: a new computer listed only the servers of the local
   network. RemoteDialog.cpp; Remote.ini "relay" still wins.
+  v404, the release: the Windows installer (Inno Setup), installer\: MicronSDR.iss after the
+  installer of AetherSDR for OpenHPSDR (licence, user agreement, folder, Start menu / desktop,
+  Windows Firewall rules, uninstall), the MicronSDR logo in the wizard, build-installer.cmd.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
