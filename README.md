@@ -149,5 +149,10 @@ The changes, version by version: [QT6_PORT.txt](QT6_PORT.txt) ([Russian](QT6_POR
 
 ## Settings
 
-The settings live in `%USERPROFILE%\MicronSDR`. A `Config_1.cfg` placed next to
-`MicronSDR.exe` is offered at the start as the default settings.
+The settings live in `%USERPROFILE%\MicronSDR`. On the first start (no settings there yet) the
+program takes them from the `Config_1.cfg` next to `MicronSDR.exe` - the release has the author's
+settings in it. Later a new `Config_1.cfg` put next to the program is offered once (Yes loads it,
+No keeps the settings of the computer). Options -> Save As / Load save and load such files.
+
+Releases (the ready program, no build needed): https://github.com/Dfinitski/MicronSDR/releases -
+see [RELEASE_NOTES.md](RELEASE_NOTES.md).

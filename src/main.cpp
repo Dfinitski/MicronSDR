@@ -170,6 +170,33 @@ int main(int argc, char *argv[])
     }
     // v330: the lock file removed when the program ends (it stayed: the lock was never released)
     QObject::connect(&a, &QCoreApplication::aboutToQuit, [] { instanceLock->unlock(); });
+    // MicronSDR: the settings (see ConfigFile.h).
+    //  - Options -> Load / Default: the chosen file (put into pending_load.cfg) is set now, before anything reads the settings;
+    //  - the first start (no ~/MicronSDR/Options.ini): the defaults from Config_1.cfg next to the program;
+    //  - then the program works with ~/MicronSDR/*.ini; Config_1.cfg is changed only by Options -> Save As into it
+    //    (it is made once from the current settings when there is none).
+    //  - v395: a Config_1.cfg next to the program that this computer does not know (brought from
+    //    another computer, put there by hand) is offered, once
+    //  - v404: the first two before the look below: it writes its keys into Options.ini, and so on a
+    //    new computer Options.ini was there already, Config_1.cfg was never loaded and the program
+    //    started with the built-in defaults (the green waterfall)
+    bool settingsSet = false;
+    if(ConfigFile::applyPending())
+    {
+        qDebug() << "qApp: the loaded settings are in place";
+        settingsSet = true;
+    }
+    else if(!QFile::exists(ConfigFile::settingsDir() + "/Options.ini"))
+    {
+        if(QFile::exists(ConfigFile::defaultPath()))
+        {
+            ConfigFile::importFrom(ConfigFile::defaultPath());
+            ConfigFile::rememberDefault();
+        }
+        else
+            qDebug() << "qApp: the first start, no Config_1.cfg - the built-in defaults";
+        settingsSet = true;
+    }
     // The look (v322: switches for a machine where it gets in the way; Options.ini, [Look]):
     //   AppStyle=false  - no style sheet of the program (styles/controls.qss, menu.qss);
     //   Frameless=false - the windows keep the system title bar (Frameless.cpp).
@@ -193,25 +220,9 @@ int main(int argc, char *argv[])
     if(!migrated.isEmpty())
         qDebug().noquote() << migrated;
 
-    // MicronSDR: the settings (see ConfigFile.h).
-    //  - Options -> Load / Default: the chosen file (put into pending_load.cfg) is set now, before anything reads the settings;
-    //  - the first start (no ~/MicronSDR/Options.ini): the defaults from Config_1.cfg next to the program;
-    //  - then the program works with ~/MicronSDR/*.ini; Config_1.cfg is changed only by Options -> Save As into it
-    //    (it is made once from the current settings when there is none).
-    //  - v395: a Config_1.cfg next to the program that this computer does not know (brought from
-    //    another computer, put there by hand) is offered, once
-    if(ConfigFile::applyPending())
-        qDebug() << "qApp: the loaded settings are in place";
-    else if(!QFile::exists(ConfigFile::settingsDir() + "/Options.ini"))
-    {
-        if(QFile::exists(ConfigFile::defaultPath()))
-        {
-            ConfigFile::importFrom(ConfigFile::defaultPath());
-            ConfigFile::rememberDefault();
-        }
-        else
-            qDebug() << "qApp: the first start, no Config_1.cfg - the built-in defaults";
-    }
+    // the settings, continued (v404: the pending file and the first start are set above, before the look)
+    if(settingsSet)
+        qDebug() << "qApp: the settings are set (the first start or a loaded file)";
     else if(ConfigFile::defaultIsNew())
     {
         const QString def = QDir::toNativeSeparators(ConfigFile::defaultPath());

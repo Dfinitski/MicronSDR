@@ -4,7 +4,7 @@
  Qt Creator only, no command line.
 =====================================================================
 
-Version of these instructions: 05.12.2026 (MicronSDR v401).
+Version of these instructions: 05.12.2026 (MicronSDR v404).
 Qt 6.12.0 + MinGW 64-bit, Qt Creator, Windows 10 / 11 x64.
 
 Below <PROJECT> is the folder of the sources, the one with
@@ -163,9 +163,10 @@ intermediate build files. To move the program to another computer
 copy only Release64\release without them: the files listed above,
 with the same folders.
 
-The settings of the program live in %USERPROFILE%\MicronSDR. A file
-Config_1.cfg put next to MicronSDR.exe is offered at the start as the
-default settings (Yes loads it, No keeps the settings of the
+The settings of the program live in %USERPROFILE%\MicronSDR. On the
+first start (no settings there yet) they are taken from the
+Config_1.cfg next to MicronSDR.exe; a new Config_1.cfg put there later
+is offered once (Yes loads it, No keeps the settings of the
 computer).
 
 

@@ -934,6 +934,14 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   this history, the licenses). MicronSDR.pro finds micron-server (its mbedTLS for wss://) next to
   its own folder as before, or next to the clone (MicronSDR\src\MicronSDR.pro, Micron-Server
   beside MicronSDR). Before it: design_backup/v403.
+  v404 (the release, the same build number): the first start on a new computer loads the
+  Config_1.cfg next to the program again. The look ([Look] AppStyle / Frameless) wrote its keys into
+  Options.ini before the first start was checked: Options.ini was there already, Config_1.cfg was
+  never loaded and the program started with the built-in defaults (the green waterfall). main.cpp:
+  the loaded file and the first start are set before the look; the offer of an unknown Config_1.cfg
+  stays after it. The Config_1.cfg of the release: the settings of the author without the personal
+  ones (call sign, locator, cluster login, antenna, CW macros, memories, sound devices, paths,
+  window positions, the frequency calibration 1.0). Before it: design_backup/v403.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
