@@ -4,8 +4,9 @@
 ; (packaging\windows\installer-anan.iss): licence, user agreement, choice of
 ; the install folder, installation, registration of the program in Windows
 ; (Apps / Programs and Features), Start menu and desktop shortcuts, the
-; Windows Firewall rules. Installing again replaces the previous version; the
-; settings (%USERPROFILE%\MicronSDR) are never touched.
+; Windows Firewall rules; for all users (Program Files) or only for me.
+; Installing again replaces the previous version; the settings
+; (%USERPROFILE%\MicronSDR) are never touched.
 ;
 ; Build (Inno Setup, https://jrsoftware.org/isinfo.php):
 ;   installer\build-installer.cmd [DEPLOY_DIR]
@@ -78,11 +79,13 @@ WizardStyle=modern
 WizardImageFile=wizard-image.bmp
 WizardSmallImageFile=wizard-small-image.bmp
 DisableWelcomePage=no
-; A per-user install (no administrator; %LOCALAPPDATA%\Programs\MicronSDR):
-; the program writes next to itself (Options -> Save As: Config_N.cfg, the
-; device configurations Micron_TRX.cfg / Micron_RX.cfg), which Program Files
-; would not allow.
-PrivilegesRequired=lowest
+; The choice at the start: for all users (Program Files, the default; the
+; administrator is asked) or only for me (%LOCALAPPDATA%\Programs\MicronSDR,
+; no administrator). The program writes next to itself (Options -> Save As:
+; Config_N.cfg, the device configurations Micron_TRX.cfg / Micron_RX.cfg):
+; in Program Files the users get the right to change its folder ([Dirs]).
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
 CloseApplications=yes
 RestartApplications=no
 
@@ -93,6 +96,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 WelcomeLabel2=This will install [name/ver] on your computer.%n%nMicronSDR is the control program of the Micron-TRX transceiver and the SDR-Micron receiver, on USB or remotely through micron-server.%n%nThe radio on USB needs the FTDI driver (CDM) installed. It is recommended that you close all other applications before continuing.
 FinishedLabel=It's time to get on the air.%n%nSetup has finished installing [name] on your computer. The application may be launched by selecting the installed shortcuts.%n%nYour settings are kept in the MicronSDR folder of your user profile.
 FinishedLabelNoIcons=It's time to get on the air.%n%nSetup has finished installing [name] on your computer.%n%nYour settings are kept in the MicronSDR folder of your user profile.
+
+[Dirs]
+; an all-users install: the folder of the program writable for the users
+Name: "{app}"; Permissions: users-modify; Check: IsAdminInstallMode
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
