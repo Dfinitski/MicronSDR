@@ -7401,12 +7401,20 @@ void MicronSDR::fdvBand(int *lo, int *hi, int margin)
     *hi = 1500 + half;
 }
 
-// The TX filter of the FreeDV mode now (the DSP filter and the TX shade): the whole signal
-// with its skirts (measured: the modem output down 25 dB at the edges; RADE: its skirts reach
-// 0 .. 3.4 kHz at -17 .. -25 dB, 99 % of the power in 100 .. 3070 Hz), RADE, 1600, 700D, 700E
+// The TX filter of the FreeDV mode now (the DSP filter and the TX shade), RADE, 1600, 700D, 700E.
+// v403: as AetherSDR (fork builds 405 / 412 / 421, core/fdv/FdvState.h fdvTxBandHz): the band of
+// the signal by the modems' own figures, cutting off what is not the signal (was the whole modem
+// output with its skirts: RADE 100 .. 3000, 1600 700 .. 2300, 700D 600 .. 2400, 700E 400 .. 2600):
+//   RADE  600 .. 2350: its 30 carriers 750 .. 2200 Hz (rade_ofdm.c), its own TX band-pass
+//         (rade_tx.c, 1.2 x the span about 1475 Hz: 605 .. 2345 Hz)
+//   1600  800 .. 2200: 16 carriers + pilot 75 Hz apart, 900 .. 2100, root raised cosine
+//         alpha 0.5 at 50 baud (fdmdv.c): 862.5 .. 2137.5 Hz, the filter flat over it
+//   700D  850 .. 2150: codec2's own TX band-pass filtP650S900 (ofdm.c allocate_tx_bpf)
+//   700E  600 .. 2400: its TX band-pass filtP900S1100
+// The receive band (fdvBand) is AetherSDR's already: the RF bandwidth + 100 Hz each side.
 void MicronSDR::fdvTxBand(int *lo, int *hi)
 {
-    static const int band[FdvUnit::MODES][2] = { { 100, 3000 }, { 700, 2300 }, { 600, 2400 }, { 400, 2600 } };
+    static const int band[FdvUnit::MODES][2] = { { 600, 2350 }, { 800, 2200 }, { 850, 2150 }, { 600, 2400 } };
     const int m = qBound(0, pFdv->mode(), FdvUnit::MODES - 1);
     *lo = band[m][0];
     *hi = band[m][1];

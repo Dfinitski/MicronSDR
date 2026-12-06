@@ -924,6 +924,12 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   device: its period, halved by the interpolated frame between) - MicronTrx::remoteFramePeriodMs,
   Panarama::setRemotePacing(on, periodMs); measured as before on USB and until the first remote
   frame. Before it: design_backup/v401.
+  v403: FreeDV, the transmit filter of each mode as AetherSDR (fork builds 405 / 412 / 421,
+  core/fdv/FdvState.h fdvTxBandHz): the band of the signal by the modems' own figures - RADE
+  600 .. 2350 Hz, 1600 800 .. 2200, 700D 850 .. 2150, 700E 600 .. 2400 (was the whole modem output
+  with its skirts: 100 .. 3000, 700 .. 2300, 600 .. 2400, 400 .. 2600). The receive filter was
+  already the same as AetherSDR's (the RF bandwidth + 100 Hz each side, about 1500 Hz).
+  Before it: design_backup/v402.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
