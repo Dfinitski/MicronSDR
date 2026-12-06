@@ -119,7 +119,7 @@ MicronSDR — свободная программа под лицензией **
   который драйвер ставит в `C:\Windows\System32` (в репозитории его нет).
 - **Шрифт Times New Roman** (см. ниже).
 - По желанию, для удаленного режима через интернет (`wss://`): **micron-server** рядом с
-  этой папкой (`..\Micron-Server`), один раз собранный его `build_win.bat`; сборка берет
+  клоном (`Micron-Server` рядом с `MicronSDR`), один раз собранный его `build_win.bat`; сборка берет
   оттуда библиотеку TLS (mbedTLS). Без него все остальное работает.
 
 ## Сборка
@@ -127,20 +127,20 @@ MicronSDR — свободная программа под лицензией **
 1. **Times New Roman.** Шрифт принадлежит Microsoft и не может распространяться, поэтому его
    нет в репозитории. Скопируйте его из своей Windows в проект:
 
-       copy C:\Windows\Fonts\times.ttf images\font\Times_New_Roman.ttf
+       copy C:\Windows\Fonts\times.ttf src\images\font\Times_New_Roman.ttf
 
-2. Откройте `MicronSDR.pro` в Qt Creator, выберите комплект *Desktop Qt 6.x MinGW 64-bit*,
+2. Откройте `src\MicronSDR.pro` в Qt Creator, выберите комплект *Desktop Qt 6.x MinGW 64-bit*,
    Build (Release).
 3. Результат — `MicronSDR.exe` в `release\` со всем нужным рядом: DLL, модели и данные из
-   `win64\` и библиотеки Qt копируются при сборке (windeployqt не нужен). Папка `Resources\`
+   `src\win64\` и библиотеки Qt копируются при сборке (windeployqt не нужен). Папка `src\Resources\`
    (фоны панорамы) тоже копируется.
 
-Шейдеры панорамы (`shaders\*.vert`, `*.frag`) компилируются `qsb` при запуске qmake; после
+Шейдеры панорамы (`src\shaders\*.vert`, `*.frag`) компилируются `qsb` при запуске qmake; после
 изменения шейдера: Build -> Run qmake.
 
-Подробнее: [win64/README_win64_ru.txt](win64/README_win64_ru.txt) (DLL времени выполнения и
-откуда они), библиотеки, собираемые здесь из исходников: `WDSP_src\` (WDSP,
-`build_wdsp_win64.bat`), `FT_src\` (FT8 / FT4 / WSPR), `JS8_src\` (JS8), `FreeDV_src\`
+Подробнее: [src/win64/README_win64_ru.txt](src/win64/README_win64_ru.txt) (DLL времени выполнения и
+откуда они), библиотеки, собираемые здесь из исходников: `src\WDSP_src\` (WDSP,
+`build_wdsp_win64.bat`), `src\FT_src\` (FT8 / FT4 / WSPR), `src\JS8_src\` (JS8), `src\FreeDV_src\`
 (FreeDV / RADE). Пошагово, с частыми проблемами: [BUILD_WIN64_ru.txt](BUILD_WIN64_ru.txt).
 
 Изменения по версиям: [QT6_PORT_ru.txt](QT6_PORT_ru.txt) ([English](QT6_PORT.txt)).

@@ -7,9 +7,11 @@
 Version of these instructions: 05.12.2026 (MicronSDR v401).
 Qt 6.12.0 + MinGW 64-bit, Qt Creator, Windows 10 / 11 x64.
 
-Below <PROJECT> is the folder of the sources (the clone of
-https://github.com/Dfinitski/MicronSDR), for example
-C:\Users\<you>\Desktop\MicronSDR_64.
+Below <PROJECT> is the folder of the sources, the one with
+MicronSDR.pro: in the clone of https://github.com/Dfinitski/MicronSDR
+its src folder, for example C:\Users\<you>\Desktop\MicronSDR\src.
+(The root of the repository holds only the descriptions: README,
+these instructions, the history of the versions, the licenses.)
 
 
 ---------------------------------------------------------------------
@@ -37,9 +39,10 @@ C:\Users\<you>\Desktop\MicronSDR_64.
      needed (ftd2xx.dll is not in the repository).
 
 1.3. Optional - the remote mode over the internet (a station at
-     micronsdr.com, wss://): the micron-server sources next to
-     <PROJECT>, as a folder named Micron-Server
-     (Desktop\Micron-Server), built once with its build_win.bat.
+     micronsdr.com, wss://): the micron-server sources in a folder
+     named Micron-Server next to the clone (Desktop\Micron-Server
+     beside Desktop\MicronSDR) or next to <PROJECT>, built once with
+     its build_win.bat.
      MicronSDR takes its TLS library (build-win\libmbedtls.a,
      mbedTLS) from there; no OpenSSL DLLs. Without it everything else
      works, the remote mode in the local network too; qmake then

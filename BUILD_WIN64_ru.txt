@@ -7,9 +7,10 @@
 Версия инструкции: 05.12.2026 (MicronSDR v401).
 Qt 6.12.0 + MinGW 64-bit, Qt Creator, Windows 10 / 11 x64.
 
-Ниже <ПРОЕКТ> - папка с исходниками (клон
-https://github.com/Dfinitski/MicronSDR), например
-C:\Users\<вы>\Desktop\MicronSDR_64.
+Ниже <ПРОЕКТ> - папка с исходниками, та, где лежит MicronSDR.pro: в
+клоне https://github.com/Dfinitski/MicronSDR это его папка src,
+например C:\Users\<вы>\Desktop\MicronSDR\src. (В корне репозитория
+только описания: README, эти инструкции, история версий, лицензии.)
 
 
 ---------------------------------------------------------------------
@@ -38,9 +39,10 @@ C:\Users\<вы>\Desktop\MicronSDR_64.
      в репозитории нет).
 
 1.3. По желанию - удаленный режим через интернет (станция на
-     micronsdr.com, wss://): исходники micron-server рядом с <ПРОЕКТ>,
-     в папке Micron-Server (Desktop\Micron-Server), один раз
-     собранные его build_win.bat. MicronSDR берет оттуда библиотеку
+     micronsdr.com, wss://): исходники micron-server в папке
+     Micron-Server рядом с клоном (Desktop\Micron-Server рядом с
+     Desktop\MicronSDR) или рядом с <ПРОЕКТ>, один раз собранные его
+     build_win.bat. MicronSDR берет оттуда библиотеку
      TLS (build-win\libmbedtls.a, mbedTLS); DLL OpenSSL не нужны.
      Без него все остальное работает, удаленный режим в локальной сети
      тоже; qmake тогда предупреждает "mbedTLS not found".

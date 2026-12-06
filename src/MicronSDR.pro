@@ -352,9 +352,15 @@ defineReplace(existingFiles) {
 # The secure remote connection (wss://, a station at the relay micronsdr.com): mbedTLS of
 # micron-server (Apache-2.0), its static library built by Micron-Server\build_win.bat (the same
 # MinGW) - no OpenSSL DLLs. micron-server next to this folder: Desktop\Micron-Server.
+# v404: or next to the clone of the repository, whose sources are in its src\ (MicronSDR\src\MicronSDR.pro
+# and Micron-Server beside MicronSDR): the first of the two that has the library
 win32:contains(QT_ARCH, x86_64) {
-    MBEDTLS_DIR = $$clean_path($$PWD/../Micron-Server/third_party/mbedtls)
-    MBEDTLS_LIB = $$clean_path($$PWD/../Micron-Server/build-win/libmbedtls.a)
+    MBEDTLS_ROOT = $$clean_path($$PWD/../Micron-Server)
+    !exists($$MBEDTLS_ROOT/build-win/libmbedtls.a) {
+        exists($$PWD/../../Micron-Server/build-win/libmbedtls.a): MBEDTLS_ROOT = $$clean_path($$PWD/../../Micron-Server)
+    }
+    MBEDTLS_DIR = $$MBEDTLS_ROOT/third_party/mbedtls
+    MBEDTLS_LIB = $$MBEDTLS_ROOT/build-win/libmbedtls.a
     exists($$MBEDTLS_LIB):exists($$MBEDTLS_DIR/include/mbedtls/ssl.h) {
         DEFINES += MICRON_TLS
         INCLUDEPATH += $$MBEDTLS_DIR/include

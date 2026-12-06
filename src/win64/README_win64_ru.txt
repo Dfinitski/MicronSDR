@@ -6,7 +6,8 @@ English: README_win64.txt
 Все, что здесь лежит, копируется рядом с MicronSDR.exe при сборке
 программы (MicronSDR.pro: все *.dll, *.dat, модели и их лицензии);
 windeployqt не нужен, вручную ничего копировать не надо. Как собирать:
-..\BUILD_WIN64_ru.txt.
+BUILD_WIN64_ru.txt (в корне
+репозитория; рядом с MicronSDR.pro в копии без папки src).
 
 
 Что лежит в этой папке

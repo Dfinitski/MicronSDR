@@ -6,7 +6,8 @@ Version of this file: 05.12.2026 (MicronSDR v401).
 Everything here is copied next to MicronSDR.exe when the program is
 built (MicronSDR.pro: all *.dll, *.dat, the models and their licenses);
 no windeployqt, nothing to copy by hand. How to build:
-..\BUILD_WIN64.txt.
+BUILD_WIN64.txt (in the root of the
+repository; next to MicronSDR.pro in a copy without the src folder).
 
 
 What is in this folder

@@ -14,18 +14,18 @@ qrc_*.cpp
 *.o
 *.obj
 *.a
-!win64/libportaudio.dll.a
+!src/win64/libportaudio.dll.a
 .qtcreator/
 
 # the libraries' own build output
-FT_src/build/
-JS8_src/build/
+src/FT_src/build/
+src/JS8_src/build/
 *.mod
 *.exe
 build.log
 
 # Microsoft's font: not redistributable, copied locally (README.md)
-images/font/Times_New_Roman.ttf
+src/images/font/Times_New_Roman.ttf
 
 # local files of the author
 design_backup/

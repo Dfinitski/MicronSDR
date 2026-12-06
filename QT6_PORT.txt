@@ -930,6 +930,10 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   with its skirts: 100 .. 3000, 700 .. 2300, 600 .. 2400, 400 .. 2600). The receive filter was
   already the same as AetherSDR's (the RF bandwidth + 100 Hz each side, about 1500 Hz).
   Before it: design_backup/v402.
+  v404: the repository on GitHub keeps the sources in src/ (the root: README, the build guide,
+  this history, the licenses). MicronSDR.pro finds micron-server (its mbedTLS for wss://) next to
+  its own folder as before, or next to the clone (MicronSDR\src\MicronSDR.pro, Micron-Server
+  beside MicronSDR). Before it: design_backup/v403.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
