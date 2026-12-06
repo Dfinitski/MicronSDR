@@ -1,0 +1,38 @@
+/*
+ * mempanel.qss - the style sheet of the side panel (WdgMem: the quick memories and the station
+ * memories), its own (v350): the panel lies in WdgMainGraph, whose own sheet (micronsdr.ui:
+ * QWidget { border: 0px; background: gray.950 }) is closer than the window's and took the frames
+ * of its buttons, edit fields and the colour of its partition. With styles/controls.qss before
+ * it (MicronSDR::setupQuickMem), the panel's controls look as everywhere else.
+ */
+/* its frame on the top, the right and the bottom, none on the left (at the panorama); its tab bar
+   is hidden, so the pane is not moved up under it (v348) */
+QWidget#WdgMemClass QTabWidget::pane {
+border: 1px solid {{color.border}};
+border-left: 0px;
+top: 0px;
+}
+/* the partition (v349): the quick memories at its left, the station memories at its right - as
+   thick as the panel's frame */
+QWidget#memPanelPartition {
+background: {{color.border}};
+}
+/* the station table (v351): no frame of its own (beside the partition it made a double line) and
+   the field of the panel, not the dark field of the edit fields (v365: the panel's field is that of
+   the frequency digits, gray.950) */
+QWidget#WdgMemClass QTableWidget {
+border: 0px;
+background: {{color.gray.950}};
+}
+/* the splitter between the panorama and the panel (v351; this sheet is the splitter's too): a
+   1 px line at the panel, as its frame and partition (v371 / v376: the handle itself 1 px wide -
+   QSplitter::setHandleWidth(1), MicronSDR::setupQuickMem: a width here does not set it) */
+QSplitter::handle:horizontal {
+background: {{color.border}};
+}
+/* Quick Mem (v360): the size of the quick memory buttons (54 x 17, micronsdr.cpp QMEM_W / QMEM_H),
+   its text as theirs 25 % smaller */
+QPushButton#pbQuickMem {
+font-size: 9px;
+padding: 0px;
+}

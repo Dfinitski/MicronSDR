@@ -1,0 +1,22 @@
+/*
+ * panheader.qss - the panorama's button row at the top right (WdgGraph, v356): as AetherSDR's
+ * PanadapterHeader::styleSheet - transparent, round 18 px buttons with a muted glyph; hover: a
+ * raised field, the primary text, a frame. v361: 17 px (two fill the strip), the glyph 14 px.
+ */
+QWidget#panHeaderButtons {
+background: transparent;
+}
+QPushButton {
+background: transparent;
+color: {{color.text.secondary}};
+border: 1px solid transparent;
+border-radius: 8px;
+font-size: 14px;
+font-weight: normal;
+padding: 0px;
+}
+QPushButton:hover {
+background: {{color.background.raised}};
+color: {{color.text.primary}};
+border: 1px solid {{color.border}};
+}

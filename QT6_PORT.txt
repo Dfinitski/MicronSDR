@@ -1,0 +1,930 @@
+MicronSDR on Qt 6 (6.12.0, MinGW 13.1 64-bit) - step 1
+=======================================================
+Russian version: QT6_PORT_ru.txt
+Journal, 2026-11-21, MICRON_BUILD v262.
+
+Step 1 (this one): the whole program builds with Qt 6.12.0. The panorama and the waterfall are
+drawn as before (the same legacy OpenGL code), only on QOpenGLWidget instead of QGLWidget
+(QGLWidget does not exist in Qt 6). The sources still build with Qt 5.15.2 as well.
+Step 2 (next): the new panorama / waterfall (QRhi, Direct3D 11, the waterfall of AetherSDR).
+
+Building
+  Qt Creator: open MicronSDR.pro, kit "Desktop Qt 6.12.0 MinGW 64-bit"
+    (Qt: C:\Qt6\6.12.0\mingw_64, compiler: C:\Qt6\Tools\mingw1310_64).
+  A clean build: Build -> Clean, then delete the old build folder (Qt 5 objects and moc files
+  must not be mixed with Qt 6 ones), then Build.
+  The DLLs and plugins of Qt 6 are copied next to MicronSDR.exe as before (MicronSDR.pro):
+    Qt6Core, Qt6Gui, Qt6Widgets, Qt6OpenGL, Qt6OpenGLWidgets, Qt6Concurrent, Qt6Network,
+    Qt6Svg, opengl32sw (the software OpenGL fallback), the MinGW runtime,
+    platforms/qwindows, imageformats, styles/qmodernwindowsstyle, iconengines/qsvgicon,
+    tls/qschannelbackend (HTTPS with the TLS of Windows, no OpenSSL DLLs).
+  mbedTLS (wss://): libmbedtls.a of Micron-Server was built with MinGW 8.1. If the link reports
+  undefined symbols in it, rebuild it with the MinGW 13.1 of Qt 6 (Micron-Server\build_win.bat
+  with C:\Qt6\Tools\mingw1310_64\bin first in PATH).
+
+What changed in the code
+  GLCompat.h (new)      QGLCompatWidget: a QOpenGLWidget with the QGLWidget calls the panorama
+                        uses - bindTexture (QImage / QPixmap, flipped, straight alpha, as Qt 5),
+                        deleteTexture, drawTexture(QRectF), qglColor, qglClearColor,
+                        convertToGLFormat, updateGL (= update), swapBuffers (nothing: Qt shows the
+                        frame after paintGL).
+  Panarama              based on QGLCompatWidget; the waterfall filter shader is a
+                        QOpenGLShaderProgram; enterEvent(QEnterEvent*) on Qt 6; the wheel by
+                        angleDelta(); Qt::MiddleButton.
+  GLFont                QOpenGLWidget parent, QOpenGLContext::currentContext.
+  main.cpp              the OpenGL 1.2 test with a QOpenGLContext; the default surface format:
+                        OpenGL, compatibility profile, depth 24, stencil 8 (as QGLWidget had);
+                        QT_ENABLE_HIGHDPI_SCALING=0 on Qt 6 (see below).
+  QButtonGroup          buttonClicked(int) -> idClicked(int) (Qt 6 has no int overload): the mode,
+                        band, filter, EQ and split buttons (micronsdr.cpp), FT / JS8 panels.
+                        With the old name the buttons would compile and silently do nothing.
+  Others                QRegExp -> QRegularExpression (PureSignal file names, QextSerialPort),
+                        QFontMetrics::width -> horizontalAdvance (S-meter, GLFont),
+                        QWheelEvent::delta -> angleDelta (digit and scale widgets),
+                        QString::SkipEmptyParts -> Qt::SkipEmptyParts, qrand ->
+                        QRandomGenerator, qSort -> std::sort, nativeEvent(qintptr*) of Qt 6 in
+                        QextSerialPort, windows.h for BYTE in DspUnit.h (Qt 6 does not bring it
+                        in), missing standard includes (ggmorse), a QString != 0 comparison
+                        (CatManager).
+  MicronSDR.pro         QT += openglwidgets (Qt 6), C++17, the Qt 6 DLL / plugin names.
+
+High DPI
+  Qt 6 always scales the interface by the Windows display scale (125 %, 150 %). MicronSDR's
+  layouts and its OpenGL panorama are made in pixels, as Qt 5 drew them, so step 1 keeps that:
+  QT_ENABLE_HIGHDPI_SCALING=0 (main.cpp). Since step 3 (v273) the scaling is on (see there).
+
+Step 2a (MICRON_BUILD v263): the new panorama, in a window of its own
+  PanRhi.h / PanRhi.cpp, shaders/*.vert, *.frag, panshaders.qrc. Ctrl+Shift+P in the main
+  window opens "MicronSDR - panorama (Qt 6, preview)". It takes the spectrum and the coloured
+  waterfall lines of the old panorama (Panarama::previewSpectrum / previewWfLine), so both show
+  the same signal and can be compared side by side; the old panorama must be visible (it makes
+  the lines while it draws).
+  Drawing: QRhi - Direct3D 11 on Windows (MICRON_PAN_API=gl in the environment: OpenGL).
+  The waterfall after AetherSDR (GPL-3, SpectrumWidget / texturedquad_rowframes.frag):
+    - a ring texture of 4096 x 1024 rows, a new line = one texture row;
+    - each row keeps its frequency range: zoom and pan remap the history, outside a row's
+      range its own noise strip is shown;
+    - smooth scroll: after new rows the picture glides down by their height over the measured
+      row interval (16 ms redraws while it moves) instead of jumping a row;
+    - cubic B-spline between rows: the same sharpness at every phase of the glide.
+  The spectrum: antialiased line over a gradient fill; grid and frequency / dB labels: a
+  QPainter picture laid over, redrawn only when the view or the scale changes.
+  Building: qmake runs qsb (Qt Shader Tools, C:\Qt6\6.12.0\mingw_64\bin\qsb.exe) on the
+  shaders and makes shaders/*.qsb (put into the program by panshaders.qrc). After changing a
+  shader: Build -> Run qmake. d3dcompiler_47.dll is copied next to MicronSDR.exe (Direct3D
+  compiles the shaders with it at start).
+
+Step 2b (MICRON_BUILD v264): the main panorama drawn with QRhi (Direct3D 11)
+  rgl.h / rgl.cpp, shaders/rgl.vert, rgl.frag. With Qt 6.7 and newer the panorama widget
+  (QGLCompatWidget in GLCompat.h) is a QRhiWidget (QGLRhiWidget); Qt 5 keeps QOpenGLWidget.
+  Panarama.cpp and GLFont/glfont.cpp keep their legacy OpenGL calls: they define RGL_MACROS and
+  include rgl.h as the LAST include, which turns glBegin / glVertex / glColor / matrices /
+  textures / display lists / client arrays / selection mode into calls of an emulator
+  (rgl::Context). It records the frame on the CPU as triangles and draws it in one render pass:
+    - immediate mode and glDrawArrays -> triangles; lines and points -> quads of glLineWidth /
+      glPointSize pixels (horizontal and vertical lines put on the pixel grid, as GL draws
+      them); glLineStipple on the CPU;
+    - modelview / projection stacks in double precision, glGetDoublev of the matrices and of
+      the colour (GLFont), glPushAttrib / glPopAttrib by mask;
+    - textures: a CPU copy per texture, only the changed rows are uploaded (waterfall lines);
+      GL_MODULATE, linear / nearest, clamp / repeat;
+    - blend function, depth test LESS with glDepthMask, 4x MSAA (smoother spectrum and lines);
+    - GL_SELECT picking (clicks on the filter, the zoom triangle, the band edges ...): the hits
+      are found on the CPU with the same hit records as OpenGL.
+  New gl* calls in the panorama must exist in rgl.h (the list of macros at its end); a call
+  that is not there goes to the real OpenGL and does nothing.
+  The waterfall filter shader (Options -> Display -> Waterfall -> Smoothing) is off in this
+  step (plain linear filtering); the AetherSDR waterfall replaces it in the next step.
+  MICRON_PAN_API=gl: OpenGL instead of Direct3D 11 (for comparison or old drivers).
+  v265: the 3D panorama (about 100 rows of up to 2048 points per frame) was slow - every
+  segment was made into two triangles on the CPU. glDrawArrays of triangle strips and of thin
+  lines (up to 1.5 px, no stipple) now goes to the GPU as strips / lines with one matrix
+  transform per vertex; the vertex is 28 bytes (colour as 4 bytes) instead of 40.
+  v266: lines as GL_LINE_SMOOTH drew them - every line (immediate mode and glDrawArrays, the
+  spectrum, the 3D rows, the filter edges) goes to shaders/rgl_line.*: one instance per segment,
+  the quad around it made on the GPU, the pixel coverage from the distance to the segment
+  (round caps close the joins of a strip); horizontal and vertical lines lie on the pixel grid
+  (sharp 1 px). Points (glPointSize, the frequency ticks) are round dots again. Only stippled
+  lines are still made on the CPU.
+  v267: the panorama looks as with OpenGL again: no MSAA (the old default format had none);
+  lines without GL_LINE_SMOOTH (the spectrum line) are drawn solid as the aliased GL line - a
+  parallelogram of the width along the minor axis, one pixel per column; only lines with
+  GL_LINE_SMOOTH (the 3D rows) and the points get the coverage antialiasing; segments of length
+  0 draw nothing; the pixel-grid snap only for GL_LINES (not for strips: it bent the spectrum).
+
+Step 2c (MICRON_BUILD v268): the AetherSDR waterfall in the main panorama
+  WfRhi.h / WfRhi.cpp, shaders/rgl_wf.vert (+ pan_wf.frag of step 2a). The device-frame
+  waterfall of Panarama (drawDeviceWaterfall) is one quad drawn by WfRhi inside the rgl frame
+  (rgl::Context::custom: a draw of its own at its place in the draw order, with the depth of
+  the old quads, so the filter, the 3D part and everything over the waterfall stay as before):
+    - a ring texture of 4096 x 1536 lines = Panarama's ring (the same line numbers; the
+      coloured lines of emitWfLines, recolorWaterfall writes all of them again);
+    - every line keeps its frequency range (frame texture) and is remapped into the view;
+    - smooth scroll: after a new line the picture glides by one line over the measured line
+      interval. While it glides Panarama redraws on its 17 ms ticks with updateCustom(): the
+      recorded frame is submitted again and only the waterfall uniforms change (paintGL is not
+      run: little CPU);
+    - a cubic B-spline between the lines (Options -> Smoothing has no effect in Qt 6).
+  The rest of the panorama looks as before.
+  v269: WR (front panel, 1..99) sets the waterfall speed by the AetherSDR law
+  (core/WaterfallRate.h): lines per second linear from 0.2 (5 s per line) to 25; 99 = a line
+  per frame. A line is the power mean of the frames of its time; the late / early part of a line
+  is carried to the next one (exact mean rate). Panorama options -> Waterfall -> "FFT rate"
+  (was "Speed") is now the frame period asked from the transceiver: 100 / 50 / 25 ms.
+  v270: WR turned round and its range set: WR 1 = 18.9 lines/s (the fastest), WR 99 = 0.2
+  lines/s (one line per 5 s), linear in lines per second.
+  v271: WR 1 (left) = 15.2 lines/s, WR 99 (right) = the fastest: a line per frame (the FFT
+  rate); linear between them up to the frame rate. The slider is no longer drawn inverted.
+  v272: WR 1 (left) = 0.2 lines/s (one line per 5 s, the AetherSDR minimum), WR 99 (right) = a
+  line per frame; linear in lines per second between them.
+
+Step 3 (MICRON_BUILD v273): the Windows display scale, the preview window gone, warnings
+  - High DPI on: Qt 6 scales the whole window by the Windows display scale (125 %, 150 %;
+    rounding PassThrough). MICRON_HIGHDPI=0 in the environment: no scaling, as Qt 5.
+    The panorama for the screen pixels: rgl gets the device pixel ratio - line widths and point
+    sizes times it (lines without GL_LINE_SMOOTH: whole pixels), the stipple in widget pixels;
+    GLFont makes its glyph atlas with the font scaled by the ratio and draws texel to screen
+    pixel (sharp texts; the atlases are made again when the window goes to a screen with
+    another scale, Panarama::createFonts); the ADC CLIP text and the spot boxes are painted at
+    the screen resolution; the waterfall has one texture row per screen pixel.
+    The background pictures and the band edge images are still made in widget pixels (scaled).
+  - The preview window (PanRhi, Ctrl+Shift+P) is gone: PanRhi.h / .cpp and shaders pan_wf.vert,
+    pan_line.*, pan_tex.* are no longer in the project (the files can be deleted; pan_wf.frag
+    is used by WfRhi).
+  - Qt 6 deprecation warnings: the mouse position (position() / globalPosition() in Panarama,
+    SMeterSDR, FtWaterfall, S_Meter, About), QDateTime::fromMSecsSinceEpoch with QTimeZone::utc(),
+    std::next for QMap iterators, setTextAlignment(Qt::Alignment), QMetaType::fromName and
+    fromUtf16(char16_t*) in QextSerialPort. Each change keeps the Qt 5 code under #if.
+
+Step 4 (MICRON_BUILD v274): no OpenGL in the Qt 6 build
+  - Clicks on the panorama: faceAtPosition finds the object (zoom triangle, filter and its edges,
+    pitch, the dB panel, the second receiver's filter, the scale, the grid, the waterfall) by
+    its geometry in widget pixels, as AetherSDR hit-tests - the same shapes, the same order and
+    the same 3 x 3 pixel box as the old OpenGL selection mode (DrawBaseElement is gone).
+  - Qt 6.7+: no QtOpenGL / QtOpenGLWidgets modules, no opengl32 / glu32 libraries, no OpenGL
+    DLLs next to the program (Qt6OpenGL*.dll, opengl32sw.dll), no OpenGL surface format and no
+    OpenGL test at start (main.cpp). The panorama is Direct3D 11 only (MICRON_PAN_API=gl: the
+    OpenGL backend of QRhi, through the system driver). rgl keeps the gl* names of the panorama
+    code and the GL constants (qopengl.h, a header), but no OpenGL function is called or linked.
+  - Qt 5 and Qt 6.0 .. 6.6 keep the OpenGL panorama (the same source, under #if).
+
+Step 5 (rewrite of the panorama drawing without the GL emulation)
+  The panorama code moves from the gl* calls (emulated by rgl) to an explicit drawing API of
+  rgl::Context: fillRect / fillRectV / fillQuad / fillTri, line / polyline / point (width in
+  widget pixels, smooth, stipple), arrays (vertex arrays: triangle strip, line strip, lines),
+  textures (texNew, texImage - row 0 = the top of the picture, texRows, texSampling, texDelete),
+  texRect / texQuad, and the drawing state (blend, depth test, depth write; default all on).
+  All coordinates are the panorama's normalised coordinates, computed in the code (no matrix
+  stacks). Texts: PanFont (made from GLFont) draws from its glyph atlas with this API.
+  v275, part 1: DrawBackground, the background picture, DrawRule (the scale picture, the band
+  arrows and name), DrawZoomer, DrawGrid, DrawDbm, DrawBandPlan, DrawAdcOvf, the textures of the
+  pictures, all texts (PanFont; the parts still on GL calls give their GL coordinates to
+  drawTextGL). GLFont is no longer in the project.
+  v276, part 2: DrawSpectr (lines / gradient fill, the RIT range, the TX peak line), the filters
+  (draw_filter_rect / _center / _info), DrawCursor (the crosshair: drawCrosshair), DrawInfo,
+  DrawSpots (lines, dots, the boxes; their textures with texImage).
+  v277: the mouse wheel over the VFO B digits works (micronsdr.cpp: when the two unused digits
+  were removed, the ScaleNum inside every digit button - the button that takes the wheel - was
+  moved off its digit too; now only the digit buttons are moved).
+  v278: XIT works (the button, the field and the reset were in the window but not connected):
+  txFreqNow adds the XIT field when XIT is on (the device gets the TX frequency every update),
+  the panorama shifts the TX shade / the VFO B TX line by it (Panarama::setXit / setXitValue);
+  OnXit / XitValue saved with the settings.
+  v279: the down arrow of the quick frequency memory (pbFlist) is in its place again (Qt 6 drew
+  the menu indicator of the button and moved the text: the indicator is hidden, no padding).
+  v280: the WB button (after 3D): the wideband bandscope window WbScope (WbScope.h / .cpp), a
+  port of the WB window of AetherSDR (WidebandMonitorDialog, the Micron part, and the RX1 sweep
+  of MicronTransport) with its fixed settings: RX1 at 768 kHz swept over the range shown in
+  parts (10 % cut at each edge), 1024 samples dropped after each retune, 4 FFTs per part
+  (Blackman-Harris; the size 1024 .. 16384 follows the zoom, any multiple of 64: a radix-2 FFT
+  with Bluestein), power average 1/2, a waterfall row per sweep, the USB transfer / read size
+  4096 bytes while it runs (back to 1024), a part retaken after 500 ms without a capture, Top /
+  Bottom, BPF Bypass (UCP 38, off when closed), wheel zoom, drag, double-click tunes VFO A.
+  MicronTrx: setWbRx1 / setWbRx1Freq (UCP 40 rate, UCP 22..25, SCP byte 12), armRx1Capture /
+  takeRx1Capture / rx1Captured (the capture in onRx1, the sequence counted), setUsbTransfer
+  (FT_SetUSBParameters and the read size, set in the reader thread), setBpfBypass.
+  The window is owned by the main window (always above it, the main window stays usable) and
+  takes the focus when opened. RX2 on -> switched off while the window is open and back on when
+  it closes; RX2 cannot be switched on while it is open. Not in the remote mode and not with
+  SDR-Micron (no RX1); stopped while the program is stopped. Settings: Options.ini [WbScope].
+  v281: the WB window looks like the panorama: its spectrum (Lines: the line and the fill under
+  it, Gradient: the gradient fill) and its waterfall palette, followed while the window is open;
+  no status line (the reason it does not sweep is in the title, the pass statistics in the log),
+  the canvas fills the window under the control row; Top / Bottom as wide as "-160 dB".
+  New waterfall palette "Aether" (the WB palette of AetherSDR: black, blue, cyan, yellow, red,
+  white). The palettes Zeus and Aether carry their own spectrum colours (the line and the fill
+  colour and their transparency sliders): choosing one applies them, changes made while it is
+  chosen are remembered for it (Options.ini [Panorama] PalColors_<name>_*). Aether: the line
+  0, 200, 255, the fill the same colour at 70 / 255; Zeus: the colours in use at the first start
+  of v281.
+  v282: every palette carries its own spectrum colours (the line, the fill, their transparency),
+  the same rule for all: chosen - applied, changed while chosen - remembered for it. A palette
+  without a saved set takes the colours in use at the first start of v282 (Aether: its own).
+  v283: WB: the levels in the scale of the Micron's band scope (the FPGA scale of the BS0 frames:
+  the power per bin referred to the 48000 / 4096 Hz bin of its 48 kHz frame), so the noise floor
+  no longer moves by 3 dB when the FFT size follows the zoom; Top / Bottom only as wide as
+  "-160 dB" (the text, the frame and the buttons, measured on the style in use).
+  v284: WB: the levels on the panorama's scale - the FPGA scale above plus the label shift of
+  the panorama (3 * the rate of its frame + the ATT / LNA compensation, Panarama::
+  labelShiftFromFpga), so the noise floor stands where the panorama shows it; a change of the
+  shift takes the picture already there along.
+  v285: the quick frequency memory button (pbFlist) has no menu any more (QPushButton::setMenu):
+  the list opens under it by hand (QMenu::popup). A button with a menu kept the place of the menu
+  indicator in Qt 6 whatever the style sheet said (v279 did not help) - now it is drawn as its
+  neighbours.
+  v286, part 3 (stage 1): the last gl* calls of the panorama are gone - Panarama.cpp no longer
+  uses the GL emulation (no RGL_MACROS): the 3D views (drawPan3D: the worker's picture as a
+  texture of its own size; drawPan3DStack: the mesh converted to the panorama's coordinates and
+  drawn with rgl::Context::arrays; the receiver marker: fillTri), initializeGL / paintGL /
+  resizeGL without GL state, matrices and the frustum; the old waterfall textures (WFTextures,
+  9 x 4 GL textures uploaded beside WfRhi) and the old waterfall drawing (DrawWaterfall without
+  device frames, the GL path of drawDeviceWaterfall, the GLSL 120 filter shader) removed - the
+  waterfall is WfRhi only; without device frames (before Start) the area shows the background as
+  before. drawTextGL removed (no callers).
+  v287, part 3 (stage 2): the GL emulation is gone from rgl - the gl* macros and their
+  functions, the matrix stacks and the frustum, glPush / PopAttrib, display lists, the selection
+  mode (picking), immediate mode (glBegin / glEnd), the client array state and the old QGLWidget
+  helpers (bindTexture, drawTexture, qglColor, convertToGLFormat). rgl::Context is now only the
+  recorder of the explicit API (fillTri / fillQuad / fillRect, line / polyline / point, arrays,
+  textures, texRect / texQuad, custom draws) and its QRhi submit - the drawing itself is the same
+  code as before. QGLRhiWidget is RglWidget (initializeGL / resizeGL / paintGL, updateGL,
+  updateCustom). GLCompat.h is no longer used (its Qt 5 / QOpenGLWidget path with it).
+  The program needs Qt 6.7 or newer (qmake stops with a message on older Qt); the OpenGL modules,
+  glu32 / opengl32 and the OpenGL DLLs of the deployment, the OpenGL format and the OpenGL test of
+  main.cpp are gone. Not built any more and may be deleted: GLCompat.h, GLFont/, PanRhi.h / .cpp.
+  v288: Qt 6.7+ only in the code as well: every #if on QT_VERSION (Qt 5 includes, qMemCopy,
+  globalPos / x() of the old events, QDesktopServices::storageLocation, setMovable, the enterEvent
+  signature, the QRegularExpression::match of Qt < 6.5 in varicode.cpp) and every #ifdef
+  MICRON_RGL resolved to the Qt 6.7+ branch (scripted, the other branches dropped); the .pro
+  without the Qt 4 / 5 module tests and the version block around rgl / WfRhi / the shaders.
+  To delete by hand (not built, not used): GLCompat.h, GLFont/, PanRhi.h, PanRhi.cpp,
+  CMakeLists.txt (out of date), shaders/pan_line.*, shaders/pan_tex.*, shaders/pan_wf.vert and
+  their .qsb files.
+  v289 (design, step 1): the main window is frameless (no system title bar: it showed nothing
+  new). The top panel moves the window (its empty places and labels: QWindow::startSystemMove),
+  a double-click there maximizes / restores; the 4 px edges resize it (QWindow::
+  startSystemResize, the resize cursors; an event filter on the QWindow sees the mouse before the
+  widgets); Minimize and Maximize / Restore (drawn icons) before Close at the top right; Windows:
+  WS_MINIMIZEBOX / WS_MAXIMIZEBOX / WS_SYSMENU added (taskbar click, Win+Up / Down) and
+  WM_GETMINMAXINFO limits the maximized window to the work area (not over the taskbar). The
+  full screen button stays; its state follows the window state.
+  v290: the window keeps the Windows frame as AetherSDR does (WindowChrome.h, MainWindow
+  applyWindowsCaptionStyles / applyWindowsFrameColor / nativeEvent): Qt::ExpandedClientAreaHint
+  (the client area over the title bar) instead of FramelessWindowHint, so Windows draws the
+  shadow and (Windows 11) the rounded corners, resizes at the edges and snaps. WM_NCHITTEST
+  answered by the program (the resize band; the top one half as high, the panel buttons are
+  there), WM_NCACTIVATE without the caption repaint, WM_NCCALCSIZE: Windows 11 normal state -
+  the client inset by Qt's own frame (left / right / bottom), Windows 10 - the whole window client
+  (inset while maximized); Windows 11 border colour = the window background (DWMWA_BORDER_COLOR).
+  The v289 edge filter and WM_GETMINMAXINFO are gone (the system frame does it). Windows 10 / 11
+  functions looked up at run time (GetDpiForWindow, GetSystemMetricsForDpi, DwmSetWindowAttribute).
+  Design: every step is kept - the main window files before the design changes are in
+  design_backup/v290 (micronsdr.ui / .cpp / .h; copy them back and rebuild to return).
+  v291: the slider group of the second row (VOL / monitor, RF, Drive, MIC / Speed): each slider
+  140 px at most (the window style sheet: QSlider#slVol ... { max-width }), the group at the right
+  (an expanding space after the left part); a narrower window takes the space first, then shrinks
+  the sliders as before (setupSliderGroup: the stacked pages capped at their widest page).
+  v292: the look of that slider group after AetherSDR, theme Deep Ocean (themes/deep-ocean.json:
+  groove #083e4c 4 px, the part up to the knob in the accent #268bd2 (hover #5fb0e8), a round
+  12 px knob #eee8d5 (hover #fdf6e3); disabled: #06313d / #1b5a69 / #586e75) - in the window
+  style sheet. Before it: design_backup/v291.
+  v293: the backgrounds of the main window in the Deep Ocean colours (msdr_tools/deepocean.py over
+  the style sheets of micronsdr.ui): every neutral grey mapped by its lightness to the theme ramp
+  (#00212a, #073642, #002b36 = the window (was #373737), #0f4c5c, #1b5a69, #586e75, #93a1a1,
+  #eee8d5 = the text, #fdf6e3), the green pressed / checked states to the accent (#1a5f94,
+  #268bd2), the glossy grey gradients flattened (the middle colour; hover #0f4c5c, checked
+  #1a5f94). Signal colours (red TX, orange, blue, green indicators) unchanged. Before it:
+  design_backup/v292.
+  v294: the bottom bar (StatusBar.cpp) in the Deep Ocean colours too: #00212a, its top line
+  #0f4c5c, the texts #93a1a1. Before it: design_backup/v293/StatusBar.cpp.
+  v295: the colours in one place - the theme file themes/deep_ocean.json (every colour named:
+  the Deep Ocean ramp color.gray.950 .. 50, the accent color.blue.*, semantic names such as
+  color.background.app, color.text.primary, color.slider.*, color.statusbar.*, and the signal
+  colours of the program color.signal.*; a value may name another one) and Theme.h / .cpp
+  (Theme::resolve puts the values in for the tokens written {{name}}, Theme::qcolor for the code).
+  The style sheet of the main window moved from micronsdr.ui to styles/micronsdr.qss (with
+  tokens); the 37 style sheets of the widgets in micronsdr.ui use tokens too (resolved after
+  setupUi: Theme::applyToWidgetTree), the bottom bar and the yellow labels set in the code as
+  well; both files in theme.qrc. Qt Designer shows the token style sheets as invalid (they are
+  resolved when the program runs). Before it: design_backup/v294.
+  v296: the buttons after AetherSDR (theme Deep Ocean). The ordinary buttons (and the tool
+  buttons) as the filter preset buttons of its RX Control applet (ButtonStyles.cpp "rx.preset":
+  field #073642, 1 px frame #0f4c5c, 3 px corners, 10 px bold; hover #0f4c5c; checked / pressed
+  #1a5f94 with a #5fb0e8 frame; disabled #05303c / #0b414f / #5a7077). The small helper buttons
+  (property small = true, MicronSDR::setupButtonStyles: the VFO helpers A>B / SPLT / B<>A / B>A /
+  SubRX, the VFO TX buttons, LOCK, the VFO B band arrows, the quick memory arrows, the buttons of
+  the left panel) as the HAM band buttons of its bottom panel (MainWindow.cpp build 829: no field,
+  1 px frame, 2 px corners, 9 px normal in the secondary text colour; checked: a #1a5f94 frame);
+  the VFO TX buttons stay red and LOCK orange while on, Start red. Tokens color.button.* in the
+  theme. The generic button rules of the local style sheets of the form (top panel, mode / band /
+  VFO groups) are gone, their QWidget background rules get the button fields back; the VFO digits
+  keep their look. Before it: design_backup/v295.
+  v297: the receivers' frequency digits as before v296: the window's button style (size 10 px
+  bold, frame, corners, padding, field) no longer reaches them. VFO A (pbDg0..9, the dots
+  pushButton_15/16: own style sheets in MicronSDR::setupButtonStyles, the font size of the form,
+  the field color.gray.950; the Didgit overlays: Didgit::apply, the size from SetFontType) and
+  VFO B (scale/Scale: Scale::fit, the sizes of Scale.ui read before any style sheet). The
+  S-meter: a new style Deep Ocean (SMeterOptions, OCEAN = 4, tokens color.smeter.* of the theme:
+  the field a gradient #00232c .. #0f4c5c, the scale #6cc56a / #e8553c), set once instead of
+  the black field (setting SmeterGui/OceanStyleSet); the colours of User are kept, Style: User
+  brings them back. Before it: design_backup/v296.
+  v298: the band buttons (160M .. GEN) as a group: each at most 80 px (a third shorter than the
+  120 px of the form; #widget_6 QPushButton in styles/micronsdr.qss), the group at the right (an
+  expanding space before it, MicronSDR::setupBandGroup); a narrower window takes the space, then
+  shrinks the buttons. Before it: design_backup/v297.
+  v299: the filter width buttons (pbF0 .. pbF8) as the band buttons: each at most 106 px (a third
+  shorter than the 160 px of the form; QPushButton#pbF0 .. #pbF8 in styles/micronsdr.qss), the
+  group with the panorama memory buttons after it at the right (an expanding space before it,
+  MicronSDR::setupBandGroup). Before it: design_backup/v298.
+  v300: the group BIN / NR / NB / NB2 / ANF / 3D / WB (widget_21) centred under the frequency
+  display of VFO A (widget_2): a space before it (CentreGap, MicronSDR::setupNoiseGroup /
+  alignNoiseGroup) sized on every move / resize of the display and of the row; a narrow window
+  moves the group right, keeping a space of one of its buttons from the RIT / XIT / Step / AGC
+  part. Before it: design_backup/v299.
+  v301: the frequency digits checked against v289 (before the redesign) with an offscreen render
+  of both versions (Qt 6.12 widgets, normal and under the mouse): the Didgit overlays of VFO A
+  again cover the text of their buttons (their field is the button's, opaque; v297 made it
+  transparent, the two texts showed through as "8"), so the digit under the mouse lights white
+  as before; VFO B (Scale) reads the point sizes of its digits from a copy of Scale.ui outside the
+  window (the window's style sheet had already set its 10 px, v297 gave them no size). The S-meter
+  field of the Deep Ocean style: no gradient, the field of the panel under it (color.gray.950).
+  Before it: design_backup/v300.
+  v302: the unused (leading) digits of VFO A as dim as those of VFO B: Didgit StrDisable #2D2D2D
+  (Scale::styleButOff), was #787878. Before it: design_backup/v301.
+  v303: the top panel (wdgTopPanel) 30 px high, was 24; its buttons and labels stay centred in
+  the height (checked on an offscreen render). Before it: design_backup/v302.
+  v304: the bottom panel (the status bar) on the field of the window, as under the VOL slider
+  (color.statusbar.background = color.background.app). The space before the band and the filter
+  width groups no longer expanding: the buttons get their full length first (they shared the
+  width with the space and stayed short), the band buttons 80 px with the frame (max-width 76).
+  The panorama buttons L and << a group of their own after the filter group: L square (as wide as
+  high, 18 px), the space between the groups as wide as L (MicronSDR::setupBandGroup). Checked on
+  an offscreen render with the layout functions of the program. Before it: design_backup/v303.
+  v305: the sizing of the band and filter width groups back as in v303 (the expanding space before
+  each group, the band buttons max-width 80); v304 had changed it without being asked. The rest of
+  v304 stays (the status bar field, the L / << group). Before it: design_backup/v304.
+  v306: the red TX shade over the receiver filter on the panorama only while transmitting (it
+  was drawn whenever the frequency allowed TX). The quick memory arrows (pbFdown / pbFlist /
+  pbFup) on the field of the window, as under the VOL slider (color.background.app; hover
+  color.background.hover; the rule in the style sheet of widget_23, closer than the window's).
+  Before it: design_backup/v305.
+  v307: once a second the frequencies of VFO A and VFO B are checked against the grid of the
+  tuning step (Step); one off the grid (a click on the panorama, a spot, CAT ...) is tuned to the
+  nearest multiple of the step (MicronSDR::snapFreqToStep). Not while transmitting, with LOCK, in
+  FT mode, while a mouse button is held, nor with the 1 Hz step. Before it: design_backup/v306.
+  v308: the frequency labels of the panorama scale (and its "Hz") in the font of the buttons: the
+  family of the program, 10 px bold (Panarama: rule_font; was Verdana 8). The About window in the
+  look of the main window: its style sheet moved out of About.ui to styles/about.qss (in
+  theme.qrc, the colours of the theme: the field of the window in a 1 px frame, a 30 px title bar
+  as the top panel, the close button as the window buttons, the version in the accent colour).
+  Before it: design_backup/v307.
+  v309: the drop-down lists (Preamp, AGC, Step, the quick memory, NR, FreeDV, PureSignal: QMenu)
+  in the theme: styles/menu.qss (in theme.qrc; was a grey gradient in micronsdr.cpp): the raised
+  field in a 1 px frame, the item under the pointer in the dim accent with an accent frame, the
+  item in use marked with a small accent square. The same rules are added to the window's style
+  sheet for the menus inside the window. Checked on an offscreen render. Before it:
+  design_backup/v308.
+  v310: the whole program in the theme: an application style sheet (main.cpp: styles/controls.qss
+  + styles/menu.qss, in theme.qrc) for the windows and their controls - tabs, drop-down lists and
+  their popups, sliders (as the VOL row: a thin groove, the accent fill, a round knob), spin boxes
+  and edit fields, check boxes and radio buttons, group boxes (an opaque field: they overlap in the
+  forms; the title inside at the top, where the forms keep room for it), lists and tables, scroll
+  bars, buttons, tool tips, progress bars - and all the menus. The old grey style sheets go: of the
+  Options window (Options.ui), of the memory window (WdgMem.ui), of the add-station window
+  (WdgAddStation.ui), the slider rules of the left panel of the main window (WdgLpanel) and the
+  generic slider / check box / spin box rules of styles/micronsdr.qss. Checked on offscreen
+  renders of the main window and of the Options pages (layouts as before). Before it:
+  design_backup/v309.
+  v311: the band group as in v304: the space before it not expanding - the buttons keep their
+  full length (max-width 80 + the frame), the space takes only the rest, the buttons shrink only
+  when the row has no room. The filter width group stays as in v305. Before it:
+  design_backup/v310.
+  v312: the Options window: Default next to Load / Save as (bottom left); the edit fields made in
+  code (FreeDV callsign on Tx/Rx, the TCI address and log, the Spots host, login and commands)
+  without their own grey style sheets - the theme of styles/controls.qss (+ the field of an
+  editable list: QComboBox QLineEdit); the page items added in code (Firmware, TCI, Spots) no
+  longer get an explicit left text alignment copied from the items of the form (TCI stood to the
+  left of its icon). Before it: design_backup/v311.
+  v313: the Options window without the system title bar (Qt::FramelessWindowHint): a left press
+  on an empty place of the page icon row (or of the window) moves it (startSystemMove, class
+  OptionsMove), OK or Esc closes it; a 1 px frame of the theme (QWidget#OptionsClass in
+  styles/controls.qss, WA_StyledBackground, the pages 1 px inside). Before it: design_backup/v312.
+  v314: the Options window rounded again on Windows 11 (DWMWA_WINDOW_CORNER_PREFERENCE = round,
+  DWMWA_BORDER_COLOR = color.border, when it is shown; a window without the system title bar does
+  not get them by itself). The frequency scale of the panorama: its field as the bottom panel
+  (color.statusbar.background with the color.statusbar.line at the top; was images/rule.png), its
+  labels as the labels of the main window (EQ: 400 ...): the font of the program, plain, no
+  outline, color.text.primary. The edit fields and spin boxes of the main window (XIT, RIT, High,
+  Low ...) on the field of the frequency display (color.background.deep; the QWidget rule of
+  micronsdr.qss is closer than controls.qss and gave them the field of the window). Before it:
+  design_backup/v313.
+  v315: the band buttons at most 20 % shorter: max-width 64 (was 80), 68 px with the frame
+  (was 84). Before it: design_backup/v314.
+  v316: all the windows without the system title bar, as the Options window: Frameless.h/.cpp,
+  installed on the application (main.cpp). Every top-level window (message boxes, dialogs, the
+  tool windows: FT / JS8 decoders, PureSignal, WB, memory, CW macro, panorama options ...) is
+  converted at its first Show, before the native window shows: Qt::FramelessWindowHint (set with
+  overrideWindowFlags + QWindow::setFlags: no re-creation, a dialog in exec keeps its loop);
+  natively WS_CAPTION | WS_THICKFRAME with no non-client area (Qt answers WM_NCCALCSIZE of a
+  frameless window) and DwmExtendFrameIntoClientArea 1 px: the shadow; Windows 11 rounded corners
+  and the frame line color.border. A left press on an empty place moves the window. The windows
+  that are not dialogs get a caption strip of their own (26 px: the title, followed when it
+  changes, and a close button; #framelessCaption / #framelessTitle / #framelessClose in
+  styles/controls.qss): the top margin of the layout grows by it, or the children move down (a
+  fixed height grows with it). Not converted: the main window, popups / menus / tool tips, the file
+  and colour dialogs, the compact S-meter, a window with micronFrameless = false. Options and About
+  (micronCaption = false) keep their own buttons / title bar and get the shadow. Checked on an
+  offscreen render (a tool window with a layout, a fixed one without, a QMessageBox in exec).
+  Before it: design_backup/v315.
+  v317: the VFO A digits broken again since v310 - found: the application style sheet (main.cpp,
+  v310) is set before the main window is made, so while the form was set up the digit buttons
+  already got its 10 px; setupButtonStyles read font().pointSize() = -1 and gave them "-1pt"
+  (the log: QFont::setPointSizeF: Point size <= 0, hundreds of times). Now the size comes from a
+  property of the form, digitPt (pbDg0..9, pushButton_15/16: 22 / 36 as their fonts), not from
+  the polished font. Reproduced and checked on an offscreen render with the application style
+  sheet set before the form, as the program does. Before it: design_backup/v316.
+  v318: the band buttons 20 % shorter than in v317, measured on the render: 54 px with the frame
+  (was 68; max-width 50, was 64) - at the window widths 1300, 1600 and 1900 alike. Before it:
+  design_backup/v317.
+  v319: a smooth start (OnStart): ATT Auto, when on, starts from the most attenuation (-31 dB),
+  Auto RF, when on, from the lowest RF (RF_ATT_MIN, -60 dB); the automatics then bring them to
+  their targets (ATT up to 6 dB a step of ~200 ms, RF up to 3 dB a step of 500 ms). Auto RF not
+  without a learned K (it would not move) nor in FreeDV (no Auto RF there). Before it:
+  design_backup/v318.
+  v320: the FTX and JS8 decoder windows in the theme: their grey style sheets (PANEL_STYLE in
+  FtPanel.cpp / Js8Panel.cpp, the own sheets of Js8PanelTx.cpp) go; the controls take the theme of
+  styles/controls.qss, what the windows need of their own is in styles/decoders.qss (in theme.qrc:
+  the window field, the group box titles above the frame, the sizes the layouts were made with,
+  AUTO / Send / the reply to confirm, the RX / TX / DT colours, the TX state per state, the
+  outgoing text while sent - by object name and property). The colours set in code (the tables,
+  the CQ / to-me / AP rows, the old activity, the message colours, the text being sent) come from
+  the theme (color.decoder.* in themes/deep_ocean.json). Checked on an offscreen render of a
+  window of the same widgets. Before it: design_backup/v319.
+  v321: the strips under the panorama in the theme - the CW messages (CwPanel, button CWM), the CW
+  decoder (CwdPanel, CW), the RTTY decoder (RtdPanel, RTTY), FreeDV (FdvPanel): their grey own
+  style sheets go, each sets styles/strips.qss (new, in theme.qrc: the field of the window with a
+  line at the top, the compact buttons / fields / spin boxes of the theme, the CW message going out
+  red, the decoder level bright by the property open). The FT TX controls (FtPanelTx.cpp, missed
+  in v320) by object name in styles/decoders.qss (Enable TX red, the compact buttons, Tx1 .. Tx6,
+  the TX state shared with JS8 as #txState); the TX row of the FT table from the theme. Tokens
+  color.strip.*, color.decoder.txrow.*. Checked on an offscreen render of the strips. Before it:
+  design_backup/v320.
+  v322: diagnostics for a weak tablet (no sound, the Options window empty and not answering): the
+  log gets the machine (Windows version, CPU, screen, dpr), a watchdog (main.cpp: the main thread
+  marks a time every 200 ms, a thread writes "watchdog: the main thread does not answer for N ms"
+  after 1.5 s and how long it stood), every window Frameless converts, its native style before /
+  after, a failed DwmExtendFrameIntoClientArea, and when it is first painted after its Show. Two
+  switches in Options.ini, [Look] (written at every start): AppStyle=false - no style sheet of the
+  program; Frameless=false - the windows keep the system title bar. Before it: design_backup/v321.
+  v323: the log in its own folder in My Documents: Micronsdr_log\micron_log.txt (QStandardPaths
+  DocumentsLocation; was %USERPROFILE%\MicronSDR\micron_log.txt); the crash reporter writes into
+  the same file (installCrashReporter gets the path from main.cpp). Before it: design_backup/v322.
+  v324: from the tablet's log: the second copy of the program was started while the first was
+  still closing, both wrote into the log from their own positions and over each other (the start of
+  the second copy, with its Frameless lines, was lost). Now every line goes to the end of the file
+  as it is at that moment; a copy started while another runs writes "start: another copy of the
+  program is running (pid N)" (QLockFile Micronsdr_log/micronsdr.lock); opening Options is logged.
+  Also seen: the main window is built in ~18 s on that tablet (the watchdog: 19 s without an
+  answer from the start), Start stands ~4.6 s (the TX DSP of WDSP opened). Before it:
+  design_backup/v323.
+  v325: the tablet after its Windows update: the main window in ~4 s, but Options still opens
+  empty - "Options shown", converted by Frameless, and never painted. The Frameless=false switch
+  did not reach Options (it took the frameless flag itself since v313): now it does
+  (Frameless::enabled()). Frameless::probe (OnOptions): the log of the window's first paint after
+  its show and, 1.5 s later, its state (painted, visible, exposed, active, frameless, geometry,
+  screen, dpr; on Windows the native window: visible, iconic, style, ex style, window / client
+  rect); a frameless window not painted by then gets the system frame back once ("not painted:
+  the system frame back"). Checked offscreen (normal and forced fallback). Before it:
+  design_backup/v324.
+  v326: the USB driver from the program (DriverSetup.cpp/.h). Start finds no driver - no
+  ftd2xx.dll (MicronTrx::driverMissing) or an FTDI device (USB VID 0403) plugged in with no
+  driver installed (SetupAPI: no SPDRP_DRIVER) - and asks "Install the driver": the installer of
+  FTDI next to the program, folder "drivers" (CDM*.exe as it is, else ftdibus.inf with pnputil
+  /add-driver /install), run with the administrator rights (ShellExecuteEx "runas"); its end is
+  polled (the program keeps working), logged with its exit code, then "unplug the device, plug it
+  in again and press Start". No installer there: the D2XX page of FTDI is offered. Lines in the
+  log: "driver: ...". The remote mode is not touched. Before it: design_backup/v325.
+  v327: the first start copies ~/ExpertSDR to ~/MicronSDR without ExpertSDR.ini (the file of the
+  old program: MicronSDR neither reads nor writes it). Before it: design_backup/v326.
+  v328: the slow tablet showed a picture (the map with the compass) on the panorama at the start
+  before its own background: the background before the settings are read was the pictures
+  (PanoramOpt: comboBox_2 = 2, Panarama: BackgroundType = IMAGE), now the gradient. The log:
+  "panorama: background N" at every change, "panorama: first frame, background N picture N".
+  Before it: design_backup/v327.
+  v329: the start without a visible redraw: the main window is cloaked by DWM (DWMWA_CLOAK) from
+  its first show until the panorama has drawn two frames (Panarama::framesPainted), 3 s at
+  most; logged "start: the window shown N ms after its show, panorama frames N". Before it:
+  design_backup/v328.
+  v330: from the tablet's log (v329: the window shown 251 ms after its show, Options painted in
+  12 ms): the lock file Micronsdr_log/micronsdr.lock stayed after every exit (the lock was never
+  released): now released at aboutToQuit. Frameless logs what a message box says (its title,
+  text, informative text). Before it: design_backup/v329.
+  v331: the pointer over the panorama and the waterfall is the system cross (Qt::CrossCursor, was
+  hidden: Qt::BlankCursor, a cross drawn in the frame). Drawn in the frame it came with the frame
+  rate and the latency of the video card: on the slow tablet it lagged behind the mouse. The
+  faint lines across the panorama (the cursor type) and the frequency / dBm labels stay drawn.
+  Before it: design_backup/v330.
+  v332: the status bar: the CPU load and the window size have fixed widths (their widest texts,
+  100% and 9999x9999), the items after them no longer move when the numbers change. Before it:
+  design_backup/v331.
+  v333: the window size back as it was (its width follows its text); the CPU load in a field as
+  wide as "100%" (no extra pixels), the number centred in it. Before it: design_backup/v332.
+  v334: the CPU load on the left of its field; 5 px from the field to the next item (the network
+  meter or the first tool button): the gaps of the status bar set one by one (the spacing of
+  the layout 0), the others as before (6 px between the buttons, 14 px after the network meter
+  while it is shown). Checked on an offscreen render (positions measured). Before it:
+  design_backup/v333.
+  v335: the dB scale of the panorama is a widget of its own (DbScale, Panarama.h/.cpp) at the
+  left of the panorama (WdgGraph: 35 px, the whole height of the panorama), solid as the
+  frequency scale (color.statusbar.background, an edge line color.statusbar.line), its labels
+  (color.text.primary) and ticks drawn with QPainter, repainted when the scale changes (the
+  panorama compares its offset / range / step / rule position each frame). The panorama starts
+  at its edge: the spectrum, the grid, the waterfall and the frequency scale no longer go under
+  it; the band plan strip and the band range arrows start at the edge. Its mouse events go to
+  the panorama as those of the dB panel (Panarama::dbExternal: left drag the level, right drag
+  the range), the wheel as over the panorama. Before it: design_backup/v334.
+  v336: the dB scale at the right of the panorama (as AetherSDR: the ticks at its edge, the
+  labels after them); beside the waterfall the time scale (AetherSDR drawTimeScale: 0 at the
+  newest line, nice steps 1 s .. 1 h, at least 18 px apart, labels in color.text.secondary): the
+  time of a line Panarama::wfMsPerRow (the device frame period, or the line period of Options
+  when longer), one line per device pixel; below a 3D picture the scale starts at the
+  waterfall. The smooth start (v319): the AGC at a gain of 40 dB (RF = 40 - the max gain), was
+  the RF minimum. Checked: the strip rendered offscreen (a stub panorama). Before it:
+  design_backup/v335.
+  v337: the frequency scale goes on over the strip: its top line across, "Hz" there (centred;
+  no longer at the right end of the panorama's scale), no edge line beside it - the strip in two
+  halves, the dB scale above, the time scale below. The cursor over the dB and the time scale:
+  the up-down arrows (Qt::SizeVerCursor, as over the dBm strip of AetherSDR), also while
+  dragging; the arrow over the frequency scale part, no dB drag from there. Checked offscreen
+  (stub). Before it: design_backup/v336.
+  v338: the time scale is not the dB panel any more (a drag there moved the panorama's level): a
+  left drag on it sets the waterfall speed, the WR slider (DbScale::setRateSlider, as the rate
+  drag on AetherSDR's time scale: up slower, down faster, the whole scale = the whole slider).
+  The side panel (button >>) slides open: QVariantAnimation 220 ms OutCubic over the splitter
+  sizes from 0 to its width (its minimum width 250 lifted meanwhile), only when the window is
+  shown and the panel was closed; closed while sliding: the animation stopped. Before it:
+  design_backup/v337.
+  v339: the side panel slides closed too (220 ms to 0, hidden at the end: QSplitter hides its
+  handle); a slide still running is stopped where it is and the new one starts from there
+  (closed while opening, reopened while closing); its open width saved before it closes.
+  Checked offscreen on a splitter (sizes during and after, interrupted both ways). Before it:
+  design_backup/v338.
+  v340: quick memories (as the band stack of AetherSDR). The side panel's tab title "Memory"
+  is gone (tabBar hidden); at its top the button Quick Mem (pbQuickMem): the receiver's frequency
+  with all a band button keeps (TuneMem: captureMem + captureView - the mode, the Step of each
+  mode group, per mode preamp / AGC / BIN / NR / ANF / NB / NB2 / SQL / Gate / Comp / Cpdr /
+  filter, RF gain, ATT, LNA, CW tone, the panorama centre, zoom and pivot, the band scope rate
+  and centre). A button for each under it (quickBox, in rows over the panel's width, 72 px at
+  least), the frequency on it, coloured as AetherSDR's: the band plan colour (Soft style,
+  Panarama::bandPlanColorAt; none: #304050) mixed into color.background.app, gradient 48 -> 34 %,
+  bevel. Click: recalled as a band button (RX1, the live state saved into its zone first,
+  recallButton); right button: Remove / Remove all. The same frequency again: its memory
+  renewed. Settings: QuickMemories (memToString each). The station memories stay below.
+  Checked offscreen (a mock of the panel with the buttons). Before it: design_backup/v339.
+  v341: the button memories (band buttons, SWL, GEN, quick memories) keep what AetherSDR's
+  recall snapshot keeps, as far as MicronSDR has it: TuneMem + the volume, RIT and XIT (on, Hz),
+  split (the TX VFO) and the VFO B frequency, RX2 (on, its volume and balance), the SSB TX filter
+  (low / high). captureMem takes them, recallButton applies them last (applyRecallExtras; RX2 on
+  only in an amateur band, as OnRx2 allows); free tuning into another zone does not. The string
+  of a memory: 12 more numbers at its end (older memories read as before, the extras not set:
+  unchanged on recall). Not in MicronSDR, so not kept: antennas, WNB, the NB / NR levels, the
+  RTTY / DIG offsets, FM repeater / tones. Before it: design_backup/v340.
+  v342: the full screen button (top right): the arrow up (U+2197) to the full screen, the same
+  arrow down (U+2199) in it, set with the window state (updateMaxButton); out of the full screen
+  the window goes back to the view it had - maximized when it was (it went to showNormal with
+  the old size before), else its size and place. Before it: design_backup/v341.
+  v343: the full screen of the main window (the expanded client area): the window was not quite
+  full and the mouse a few pixels off (hovering a button lit the one to its left, the full
+  screen button did not react): the native side kept a frame inset that Qt did not count.
+  nativeEvent answers WM_NCCALCSIZE in the full screen with no non-client area (the client area
+  = the whole window = the monitor), from just before showFullScreen (property fsActive) until
+  it is left; the caption styles put back after (applyWindowsCaption). The start in full screen
+  too. (A full screen window has square corners on Windows 11, as a maximized one.) Before it:
+  design_backup/v342.
+  v344: the full screen button is not a toggle any more (checked, it stayed lit in the full
+  screen): setCheckable(false), a click goes in or out (OnShowFullScreen(!isFullScreen())), the
+  arrow alone tells the state. Before it: design_backup/v343.
+  v345: the side panel: Quick Mem and its buttons in a column of their own at the left (76 px,
+  where the vertical tab title "Memory" was), the buttons one under another from the top
+  (QScrollArea when they are more than its height); the station memories at the right (their
+  widgets moved out of the page layout into a part of their own). Checked offscreen with the
+  real WdgMem.ui. Before it: design_backup/v344.
+  v346: the setCursor on the panel (v345) taken out again: the cursor there was the normal
+  arrow already. Before it: design_backup/v345.
+  v347: the side panel slid in two jumps, not smoothly: with its minimum width 0 QSplitter falls
+  back to the panel's minimum size hint (its column and the table, ~170 px), so the sizes
+  jumped between that and 0. Lifted to 1 px instead while it slides. Checked offscreen on a
+  splitter with a panel of that layout (sizes 52, 112, 245 .. during the slide). Before it:
+  design_backup/v346.
+  v348: the side panel's frame (styles/micronsdr.qss, #WdgMemClass QTabWidget::pane): on the
+  top, the right and the bottom, 1 px color.border as its bottom line was; none on the left
+  (beside the panorama); top 0 (its tab bar is hidden, the pane is not moved up under it).
+  Checked offscreen (the real WdgMem.ui with the program's style sheets). Before it:
+  design_backup/v347.
+  v349: the side panel in two panels: a vertical partition (#memPanelPartition, 1 px
+  color.border as the frame, styles/micronsdr.qss) between the quick memories (the column, 80 px)
+  and the station memories; both 4 px from it (and from the frame); Add / Del and the comment
+  row without their own left / right margins, on the edges of the table. Checked offscreen.
+  Before it: design_backup/v348.
+  v350: the side panel's buttons, edit fields and table had no frames, its partition was dark:
+  the panel lies in WdgMainGraph, whose own sheet (micronsdr.ui: QWidget { border: 0px;
+  background: gray.950 }) is closer than the window's. The panel has its own sheet now:
+  styles/controls.qss + the new styles/mempanel.qss (its frame and partition, moved there from
+  micronsdr.qss; theme.qrc). Checked offscreen inside the real main window form (WdgMainGraph).
+  Before it: design_backup/v349.
+  v351: the station table without a frame of its own (beside the partition: a double line) and
+  on the panel's field (not the dark field of the edit fields); the splitter handle between the
+  panorama and the panel a 1 px line at the panel (it was a 5 px bar in the frame colour: the
+  left side looked thicker), the handle keeps its width to be dragged (styles/mempanel.qss, set
+  on the splitter too). Checked offscreen in the real form (lines measured: 1 px each). Before
+  it: design_backup/v350.
+  v352: Frameless, a window without a layout (its children moved down under the caption strip):
+  the space under its lowest child is kept (at least 6 px; a fixed height grows by it too) - the
+  Save button of the Add station window ended at the window's bottom edge, cut off. Checked
+  offscreen (WdgAddStation: 9 px under Save again). Before it: design_backup/v351.
+  v353: the station memories: the Comment field and the M button gone (widget_11 hidden); Add
+  opens its window with the receiver's frequency and mode (WdgAddStation::prepare; its showEvent
+  no longer resets them); Save without a comment works: the panel gives the station a number,
+  1 + the highest number among the numbered stations (those with a comment of their own are
+  not counted; WdgMem::addNewStation). Before it: design_backup/v352.
+  v354: the number of a station saved without a comment: the smallest one no numbered station
+  has (a deleted station's number is given again). Before it: design_backup/v353.
+  v355: the frequency scale's labels up to the right edge, as from the left one (60 px at the
+  right were kept free for "Hz", on the strip since v337). Before it: design_backup/v354.
+  v356: as AetherSDR at the top of the dB strip: the button row (PanadapterHeader: pop out,
+  maximize, close - 18 px round transparent buttons, styles/panheader.qss; centred over the strip
+  as far as they fit, WdgGraph::panHeader; no actions yet; the arrow cursor over the row and
+  around its buttons, the hand on them; its clicks not passed to the panorama) and under it the
+  arrow row (DbScale, 14 px): the up triangle (left half) puts the top of the dB scale 10 dB up,
+  the down one 10 dB down, its bottom kept, range 10 .. 200 dB (Panarama::dbTopStep, stored as
+  the drag of the scale stores it); the hand over them; the dB labels under the arrow row.
+  Checked offscreen (a stub panorama). Before it: design_backup/v355.
+  v357: the arrow up-right over the panorama pops it out, as AetherSDR (PanadapterStack::
+  floatPanadapter / PanFloatingWindow): the panorama with the waterfall, its scale, its buttons
+  and the FT strip go into a window of their own (PanWindow, WdgGraph.h: no parent - its own
+  taskbar button, minimized on its own; the caption strip of Frameless, its edges size it; the
+  hot keys go to the main window); in their place the text "The panadapter is in a separate
+  window"; the button becomes the arrow back (U+21A9) and docks it, as closing the window does.
+  The geometry of the window and the state are kept (Options.ini [PanWindow] Geometry,
+  Floating): popped out again at the next start; at the end docked first (MicronSDR::panPopOut).
+  Before it: design_backup/v356.
+  v358: the popped out panorama's window without the caption strip (PanWindow: property
+  micronCaption false, as Options); it moves by the place of the button row (the empty place
+  around the buttons, the top 22 px of the dB strip: startSystemMove), its edges size it, the
+  arrow back docks it. Before it: design_backup/v357.
+  v359: the panorama's buttons as AetherSDR (PanadapterApplet, ANAN build 977): docked, two
+  rows - the arrow up-right (pop out) and the cross, under them the curved arrow U+21AA (1.5 times
+  wide, 27x18, StretchedGlyphButton: pops out and minimizes the main window); the triangles and
+  the dB labels below it (DbScale::setArrowExtraTop, 20 px). Popped out, one row: the arrow
+  down-left U+2B0B (docks, the main window restored first if minimized) and the cross (docks it,
+  as closing its window; docked it does nothing: the only panorama). The square (maximize) is
+  hidden (AetherSDR: only with several panoramas). Checked offscreen (a stub panorama). Before
+  it: design_backup/v358.
+  v360: the memory panel: the quick memory buttons 25 % smaller (72x23 -> 54x17, their text 12 ->
+  9 px), Quick Mem of the same size (its text 9 px, styles/mempanel.qss #pbQuickMem), the column
+  as narrow (80 -> 62 px: the buttons and 4 px margins; micronsdr.cpp QMEM_W / QMEM_H). Checked
+  offscreen. Before it: design_backup/v359.
+  v361: the quick memory buttons and Quick Mem a little larger (62x19: "Quick Mem" was cut off on
+  Windows), the column 70 px. The panorama's round buttons 17 px (WdgGraph BTN: two fill the
+  inside of the dB strip, centred, no spacing), their glyphs 14 px (styles/panheader.qss); the
+  curved arrow 1.5 times a top row button (26x17), its glyph as large, stretched 1.5 times.
+  Before it: design_backup/v360.
+  v362: the light line round the main window (left, right, bottom): as AetherSDR, the Windows 11
+  border in the theme's field (applyWindowsCaption: color.background.app, was the grey 0x373737 of
+  the old look) and the whole window filled with that field before its children (MicronSDR::
+  paintEvent, CompositionMode_Source: no edge pixel unpainted). Before it: design_backup/v361.
+  v363: the dB labels muted, in the font of the time scale (Verdana 7, color.text.secondary); the
+  arrows over the dB scale removed (with Panarama::dbTopStep, DbScale::arrowSide); the labels
+  under the button row. The buttons in one row: docked the arrow up-right and the curved arrow
+  (pop out and minimize the main window, 26 px; the row 43 px, right-aligned, 8 px over the
+  panorama), popped out the arrow down-left and the filled square U+25A0 (WdgGraph::pbPanGrip,
+  no action: the window is dragged by it, the size-all cursor). The cross and the maximize
+  button removed. Before it: design_backup/v362.
+  v364: the curved arrow back to the size of a row button (17x17, not stretched; the
+  StretchedGlyphButton class removed): the two buttons fill the dB strip, centred, nothing over
+  the panorama. Before it: design_backup/v363.
+  v365: the side panel's field as behind the frequency digits (gray.950): styles/mempanelfield.qss
+  (new, in theme.qrc; the panel's own sheet: ".QWidget, QTabWidget, QScrollArea" - the plain
+  containers only, its controls keep their fields), its table and the splitter handle beside it
+  (mempanel.qss). The station table: Mode as wide as its title, wider by itself for a wider value
+  (ResizeToContents), its values centred; Comment takes the rest (WdgMem.cpp; Mode, the last
+  column, stretched). Checked offscreen. Before it: design_backup/v364.
+  v366: the station table's Frequency column is Freq (WdgMem.ui), as wide as its title or its
+  values (ResizeToContents), which are MHz.kHz without the Hz (7.074); the Hz kept in the item
+  (Qt::UserRole) for the recall (OnTwDoubleClick; a text of the old form read as before).
+  Comment keeps the stretch. Checked offscreen. Before it: design_backup/v365.
+  v367: the grip square of the popped out panorama drawn (WdgGraph GripButton: 9 px, centred, the
+  row's glyph colours; the font's U+25A0 was small and off centre on Windows); the normal arrow
+  cursor on the row's buttons (was the hand, the size-all cross on the grip).
+  Before it: design_backup/v366.
+  v368: the curved arrow of the docked panorama drawn as well (WdgGraph HookArrowButton: the hook
+  at the left, the line, the head; 11 x 9 px, centred, the row's glyph colours; the font's U+21AA
+  was small on Windows); the arrow cursor on it (v367). Before it: design_backup/v367.
+  v369: the station table's columns done as asked: Comment has the stretch; Freq and Mode as wide
+  as their titles, wider only for a longer value (WdgMem::fitColumns: measured with the fonts,
+  after each add / delete and at the show; ResizeToContents had left them much wider, with the
+  room of the sort arrow); the Mode title centred as its values; no sort arrow shown (sorting by
+  a click stays). A sorted table moved a new row after its first cell (its other cells went into
+  another row): not sorted while a row is filled; Del finds the memory by the row's values (the
+  rows' order is not the list's once sorted). Checked offscreen. Before it: design_backup/v368.
+  v370: the grip square of the popped out panorama 11 px (was 9; the largest inside the round
+  hover field of 17 px), centred. Before it: design_backup/v369.
+  v371: the side panel at the panorama's scale (the splitter handle 1 px, the line itself:
+  mempanel.qss; its 5 px were a gap); the quick memory buttons as wide as Quick Mem and both
+  centred in their column (layoutQuickMem, setupQuickMem); the station table's Comment and Freq
+  values centred as Mode's, all titles centred (WdgMem.cpp). The VOL group: the same gaps
+  everywhere, those of VOL and RF - 10 px from a label to its slider and from a slider to the
+  next label (the labels' own margins 4 + the layout's 6; the MIC page's spacing 6 and right
+  margin 4), the stacked pages as wide as the page shown (the MIC page's slack was a gap of up to
+  30 px; VOL's slider was 4 px in) (setupSliderGroup). Checked offscreen.
+  Before it: design_backup/v370.
+  v372: as AetherSDR's MicronSDR branch (SpectrumWidget, build 966 / 870): at the bottom right of
+  the waterfall [-] the view's width [+] on a half-transparent backdrop (WdgGraph::panZoomGroup,
+  ZoomGroup: rgba 14,18,26,150, radius 4; styles/panzoom.qss, new, in theme.qrc: the buttons of its
+  "spectrum.rate.btn", the text as its zoom text). The buttons step the width over 24, 48, 96,
+  192 ... kHz within the zoom's limits (Panarama::stepViewWidth, as stepMicronViewWidth: narrower
+  around the receiver, wider around the screen's centre; nothing in FT, TX or during a drag); the
+  text is the width shown ("%1kHz", one decimal under 10 kHz), polled every 250 ms as there, so it
+  follows every way of zooming. The band scope follows the view as before (main timer).
+  Before it: design_backup/v371.
+  v373: the VOL group's labels as wide as the widest text each can show (MicronSDR::
+  fixSliderLabels, after the value labels are attached): the names (VOL / CDC, RF, Drive / Tone,
+  MIC, Speed) and the values while a slider moves (100%, -60 dB ...; the widest digit for every
+  place), 8 pt and the label's font, plus the 4 px margins; the text centred in it. No slider
+  moves when a label's text changes; the 10 px gaps count from that width. The stacked pages' fit
+  is a member (fitSliderStack), a fixed-width label counted with its width. Checked offscreen
+  (the alternative texts: the same places). Before it: design_backup/v372.
+  v374: the VOL group's label texts at the right, against their sliders (10 px from the text to
+  the slider whatever its length; the label's width still the widest text's); the group further
+  left: 50 px from the last slider (MIC, or Drive in CW) to Play, five times the 10 px before (a
+  fixed 44 px spacer before Play; the MIC page's right margin 0). Checked offscreen.
+  Before it: design_backup/v373.
+  v375: the width group of the waterfall a child of the panorama itself (as AetherSDR, its buttons
+  children of the spectrum): blended over the panorama's GPU picture - half-transparent, its
+  corners round (a sibling over it had the field of their parent under it: opaque, square).
+  Background pictures: at least 1280 x 540 (was 2560 x 1080: pictures of 1584 x 672 were skipped,
+  the log says so), up to 20 files (PanoramOpt.h). The pictures of Resources/ are copied next to
+  the program by qmake (COPIES): after new pictures qmake runs again. Before it: design_backup/v374.
+  v376: the splitter handle between the panorama and the side panel really 1 px:
+  QSplitter::setHandleWidth(1) (setupQuickMem) - the style sheet's width (v371) did not set it, the
+  style's 4 px stayed, in the frame colour a 4 px line (measured offscreen: now 1 px). The quick
+  memory buttons 2 px from the panel's edge and from the partition (were 4; the column 66 px).
+  Before it: design_backup/v375.
+  v377: the 1 px splitter handle kept: QSplitter::restoreState (the saved GraphSplitterPos, the
+  panel's opening) brings back the handle width saved in the state (4 px) - setHandleWidth(1) again
+  after each restoreState. Before it: design_backup/v376.
+  v378: the waterfall's width group half-transparent with round corners for real: the sheet of
+  WdgMainGraph (QWidget { background-color: gray.950 }) filled the group's own field, square and
+  opaque, under its painted backdrop - styles/panzoom.qss: QWidget#panZoomGroup { background:
+  transparent } (reproduced offscreen with that sheet, and fixed). Before it: design_backup/v377.
+  v379: Quick Mem 1 px narrower and lower (61 x 18), its left edge on the memory buttons': their
+  right and bottom frame line is near-black (the bevel, as AetherSDR), so they look 61 x 18 - the
+  same size as seen (measured offscreen: the visible edges now meet). Before it: design_backup/v378.
+  v380: the WB window's Bottom field one character wider (the width of "8" added; its value was
+  cut). Before it: design_backup/v379.
+  v381: the WB window: the level shown is that of the cursor's place on the spectrum's dB scale
+  (was the trace's level at its frequency); over the waterfall the frequency alone. A line with
+  the start, the end and the width of the view shown, kHz without Hz (WbView::rangeShown, from
+  its paint: during a drag too; as wide as its widest text). Before it: design_backup/v380.
+  v382: no ADC CLIP at the start. As AetherSDR's MicronSDR branch (MicronTransport::start sets the
+  attenuator / LNA before the device is opened, so its first UCP carries them): OnStart gives the
+  device its start ATT before pSdrCtrl->Start() - ATT Auto from 31 dB (the smooth start of v319),
+  a manual ATT as set, the LNA as its button; before, the first frames came with the device's
+  defaults (ATT 0 dB) and clipped until the program's ATT arrived. The CLIP shown only for frames
+  of the commanded ATT / LNA: the device's echo equal to the command for 200 ms (no echo: 500 ms
+  after the command) - also no false CLIP right after an ATT step. AGC / Auto RF unchanged (Auto RF
+  starts at 40 dB gain, v336). Before it: design_backup/v381.
+  v383: the CLIP shown always as the device reports it again (the filter of v382 removed: hiding
+  it is no fix); the start's ATT before the device is opened stays. Before it: design_backup/v382.
+  v384: the CLIP at the start: the log of every start shows it for exactly 585 RX0 packets (1 s
+  after the open), with ATT 0 or 31 alike - not the antenna's level. As AetherSDR's MicronSDR
+  branch opens the device (SCP: RX0 and BS0 only), TX0 is enabled 1.5 s after the open (MicronTrx
+  run; a transmission enables it at once, setTxActive -> sendScp), not in the first SCP. The log
+  tells when the CLIP of the start was seen ("CLIP after the open: first .. ms, last .. ms").
+  Before it: design_backup/v383.
+  v385: the noise reduction from AetherSDR. The NR button's arrow (top to bottom): NNR - the neural
+  NR of WDSP 2.10 (as before, now with AetherSDR's settings), DFNNR - DeepFilterNet3 (deepfilter.dll
+  of AetherSDR, libDF 0.5.7, Apache-2.0 / MIT, loaded at run time; the model
+  DeepFilterNet3_onnx.tar.gz next to MicronSDR.exe; 40 ms of delay), NR2 - WDSP EMNR as AetherSDR's
+  ANAN branch (as Thetis). The old NNM2 / NNM1 / NR2 menu and its reset to NNM2 on a band change
+  are gone. The right mouse button on NR: the settings window (NrSettingsWindow, a tab for each
+  method, opened on the chosen one; styles/nrsettings.qss): NNR - model Standard / Premium,
+  strength 0 .. 100 (the mask floor -10 .. -50 dB), alpha, knee, tau, max gain, attack / release
+  (AetherSDR NnrControls.h ranges and defaults); DFNNR - attenuation limit 0 .. 100 dB, post filter
+  0 .. 0.30; NR2 - gain method (Linear / Log / Gamma / Trained), noise estimation (OSMS / MMSE /
+  NSTAT), AE filter, noise fill (WDSP post2: level, character, bandwidth). The method and all the
+  settings are global: Options.ini [NR], saved at every change (NrSettings.h); the old NNR floor
+  ([OptionsWindow] Rx_NnrFloor) becomes the strength once. Options -> DSP -> NR: only a hint now.
+  QRxChain: setNr(on, type, NrParams); a change of the settings alone goes in without the
+  cross-fade; DFNNR (DfnrFilter) runs in the post thread after the WDSP modules, made the first
+  time it is chosen, its input brought to -26 dBFS by a slow level tracking and back after the
+  model (the audio there is before the AGC). WDSP_src: nnr.c esdr_nnr_set_tuning, esdr_glue.c
+  esdrAudioSetNNRTuning / esdrAudioSetEMNRPost2; libwdsp.dll / libwdsp_avx2.dll rebuilt (an older
+  DLL still works: no NNR tuning / noise fill then). win64: deepfilter.dll, the model and the
+  licenses (DeepFilterNet_LICENSE*.txt), copied next to the exe by the .pro.
+  Before it: design_backup/v384.
+  v386: NR2 - the four mask sliders of AetherSDR work on WDSP's EMNR (AetherSDR's WDSP patches 34 /
+  35 of 05.12.2026, ported to WDSP_src/emnr.c / emnr.h): Reduction (the mask ceiling g.gmax,
+  0.50 .. 2.00), Naturalness (a floor under the mask, 0 .. 0.15), Smoothing (the mask smoothed per
+  bin, 0.50 .. 0.98 per frame of 256 samples at 24 kHz -> a time constant; closing at least as
+  fast as 23 ms), Voice Threshold (EMNR's speech-presence threshold g.q, 0.05 .. 0.50; the Linear,
+  Gamma and Trained methods, not Log). After the AE filter, as AetherSDR. Defaults as AetherSDR:
+  1.00 / 0.00 / 0.85 / 0.20. esdr_glue.c: esdrAudioSetEMNRMask; libwdsp.dll / libwdsp_avx2.dll
+  rebuilt (an older DLL: the four greyed out). The NR settings window, NR2 tab: the MASK group;
+  Options.ini [NR] Nr2Reduction / Nr2Naturalness / Nr2Smoothing / Nr2Threshold.
+  Before it: design_backup/v385.
+  v387: the NR settings window and the active NR: the window opens on the tab of the chosen method
+  (as before); while NR is on, choosing another tab switches the active NR to that method (as its
+  menu; saved in Options.ini; DFNNR only when it can run); while NR is off the tabs are only the
+  settings. A method chosen in the menu of the NR button turns the open window to its tab.
+  (NrSettingsWindow::tabChosen / selectMethod.) Before it: design_backup/v386.
+  v388: Start (the power button) lit (on, pressed): no blue selected frame of the theme around it -
+  its frame as when it is off (styles/micronsdr.qss: QPushButton#pbStart:checked ...); its red
+  field stays. The Remote button keeps its own frame (its own style sheet). Before it:
+  design_backup/v387.
+  v389: the window of the network transceivers (Remote: RemoteDialog) in the theme Deep Ocean: its own
+  grey style sheet (gradient buttons, orange Start) replaced by styles/remotedialog.qss over
+  controls.qss of the whole program (the list, its header, the fields, the check box as the other
+  windows; Start as the selected buttons of the theme); the colours of the rows from the theme
+  (themes/deep_ocean.json: color.remote.state.free / busy / off; the missing location in
+  color.text.disabled). Before it: design_backup/v388.
+  v390: the automatic levels at the start of the radio: the waterfall black and the bottom of the
+  panorama scale (Auto / Semi-auto) start at the minimum (-150 dB) and rise to the noise; the frames
+  of the first 1.5 s (the ADC overload of the start) do not go into them and the means start from
+  the first frame after that (Panarama::startLevelsFromMin, from OnStart). Before, those frames put
+  the levels high and they slid down. Manual levels unchanged. Before it: design_backup/v389.
+  v391: the start of the radio the other way round (v390 began at the most sensitivity): the waterfall
+  black level and the bottom of the panorama scale start above every signal - the waterfall black,
+  the trace under the scale - and come down to their targets after the 1.5 s of the start's ADC
+  overload: the waterfall goes from black to normal, the panorama trace rises from the bottom
+  (Panarama::startLevelsDark). Before it: design_backup/v390.
+  v392: Options: the icons of the pages not shown in the colour of the text under them
+  (color.text.primary; the white glyphs of images/Config/line tinted, the page shown stays green);
+  Firmware: the file field and the logo field without their own grey style - the edit fields of
+  the theme (controls.qss). Before it: design_backup/v391.
+  v393: the start of the levels (v391) from 25 dB above the noise of the last use instead of 0 dB:
+  the noise of the visible part while receiving (the waterfall's level) is kept and saved in
+  Options.ini [PanSettings] StartNoiseDb; the waterfall black level and the bottom of the
+  panorama scale start there (still black / the trace under the scale) and have a short way down
+  (no saved value yet: from 0 dB as v391). The log tells where they start. Before it:
+  design_backup/v392.
+  v394: Options -> Firmware: the file field starts at the desktop of the user (was the folder of
+  the program); Browse opens the folder of the field (a folder itself or the folder of a file;
+  else the desktop), Cancel puts the desktop back. Before it: design_backup/v393.
+  v395: the WB window can be sized: without the system frame its edges (6 px, the corners both ways)
+  size it, as the floating panorama (WbScope::nativeEvent, WM_NCHITTEST); the size is kept with
+  its geometry. Config_1.cfg next to the program on a computer that has its settings already
+  (e.g. the Release folder brought from another computer): a Config_1.cfg this computer does not
+  know is offered at the start, once - Yes loads it (the settings of the computer replaced), No
+  keeps them; its SHA-1 is remembered in ~/MicronSDR/Config_1.sig (also when the program writes
+  Config_1.cfg itself; the first start of v395 asks only when Config_1.cfg is newer than
+  Options.ini). Before, Config_1.cfg was read only when ~/MicronSDR/Options.ini did not exist.
+  Before it: design_backup/v394.
+  v396: the width of the station memory panel by its left edge: an invisible strip 7 px wide over
+  the splitter's 1 px line takes the mouse (the cursor of sizing) and moves the partition
+  (MemPanelGrip; the line stays 1 px, the panel still joins the dB scale); the width 250 .. 400 px
+  (was 250 .. 1024 by the 1 px handle alone), kept with the splitter (GraphSplitterPos). Not while
+  the panel slides open / closed. Before it: design_backup/v395.
+  v397: the power button off (OnStart(false)) releases the device: after SdrPlugin::Stop (the streams
+  stopped, MicronTrx::pause) SdrPlugin::closeDevice -> MicronTrx::close: FT_SetBitMode(0xFF, 0)
+  (the FIFO mode reset), FT_Close; the next Start opens it as the first start. Before, Stop only
+  paused the device and the handle stayed open. Before it: design_backup/v396.
+  v398: the WB window in the remote mode: the server sweeps its RX1 and works the spectrum out
+  (micron-server src/wbscope.cpp, PROTOCOL.md "WB"); the window sends the range it shows and the
+  width of its plot (micron_wb:on,left,right,points; again on a change of the view or the size, at
+  most every 200 ms), the BPF Bypass (micron_wb_bypass) and micron_wb:off when it closes or Stop;
+  the server sends only the levels of the points (ST_WB = 102: the floor + a code per point, a
+  waterfall row per sweep), put onto the window's grid (+ the label shift of the panorama).
+  RemoteLink::parseWb, MicronTrx::remoteWb / remoteWbState / remoteRuns. One client has the WB of
+  a server: taken by another one (or refused: a viewer, an older server) the title says why, and
+  the next change of the view asks again. Before, the window refused the remote mode. Before it:
+  design_backup/v397.
+  v399: the WB window keeps its waterfall through a pan, a zoom (wheel) and a resize: the image
+  remembers the range its rows were drawn for (WbView::wfLo / wfHi); the paint puts the part of it
+  in view where those frequencies are now (live during a drag), and before the next row the image
+  is redrawn for the range and the size shown (fitWaterfall: stretched or shrunk across, nearest;
+  what it never covered is black until swept). Before, every pan, zoom or resize cleared it.
+  Before it: design_backup/v398.
+  v400: the wheel on the panorama: one step per whole notch (angleDelta 120; the parts a fine
+  wheel or a touchpad sends are added up - before, every part was a whole step) and on the object
+  the turn started on (kept while the wheel turns, pauses under 400 ms; a pause or the other
+  direction: the object under the pointer again). Before, a notch on the filter moved the filter
+  away from under the pointer, and a part of the same notch (or the next one) went to the grid
+  and tuned the receiver: the panorama moved a step. Panarama::wheelStep (the old wheelEvent body
+  on the given object). Before it: design_backup/v399.
+  v401: the once-a-second snap of VFO A to the Step grid (snapFreqToStep, v307) moves the
+  filter (the receiver over the panorama), not the panorama: before, tuneDdsBy retuned the
+  panorama under the filter, so after a notch of the wheel at the speed /2 (half a Step) the
+  panorama jumped a half step a second later. v400 (the wheel by whole notches, on the object it
+  started on) taken back: it was not the cause. Before it: design_backup/v400.
+  Part 3: done (v286, v287).
+
+Please check (things a compiler does not see)
+  - the panorama and the waterfall: colours, the background picture, the dBm / frequency
+    texts (GLFont), the band plan strip, the spots, the ADC CLIP text, the 3D views;
+  - clicks on the panorama objects (filter, rule, zoom triangle: GL picking), the mouse wheel;
+  - the mode / band / filter / EQ / split buttons, the FT and JS8 panels;
+  - CAT on a COM port (QextSerialPort), plugging a USB-serial device in and out;
+  - the remote connection (wss://), PSK Reporter / WSPRnet / QRZ (HTTPS);
+  - the WB window: the spectrum not mirrored (a known station at its frequency), RX2 off / back,
+    the status line (packets lost, parts taken again), RX0 audio and TX while it runs.

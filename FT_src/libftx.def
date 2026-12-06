@@ -1,0 +1,7 @@
+LIBRARY libftx.dll
+EXPORTS
+    ftx_version
+    ftx_decode
+    wspr_decode
+    ftx_encode
+    wspr_encode

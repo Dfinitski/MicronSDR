@@ -1,0 +1,400 @@
+/*
+ * controls.qss - the style sheet of the whole program (QApplication, main.cpp, v310): the windows
+ * and their controls - tabs, drop-down lists, sliders, spin boxes, check boxes, group boxes,
+ * edit fields, lists and tables, scroll bars, buttons - in the theme (themes/deep_ocean.json:
+ * tokens in double braces, put in by Theme). As AetherSDR, theme Deep Ocean. A window's own style
+ * sheet (micronsdr.qss of the main window ...) is closer and wins where it says something.
+ */
+QWidget {
+background: {{color.background.app}};
+color: {{color.text.primary}};
+}
+QLabel {
+background: transparent;
+}
+/* the caption strip of a window without the system title bar (Frameless.cpp, v316): as the top
+   panel of the main window - the raised field, the title, the close button of the window buttons */
+QWidget#framelessCaption {
+background: {{color.background.raised}};
+}
+QLabel#framelessTitle {
+color: {{color.text.primary}};
+font-weight: bold;
+}
+QPushButton#framelessClose {
+font-size: 15px;
+font-weight: normal;
+padding: 0px;
+min-width: 22px; max-width: 22px;
+min-height: 18px; max-height: 18px;
+}
+/* the Options window has no system title bar: a frame of its own */
+QWidget#OptionsClass {
+border: 1px solid {{color.border}};
+}
+QToolTip {
+background: {{color.background.raised}};
+color: {{color.text.primary}};
+border: 1px solid {{color.border}};
+padding: 2px;
+}
+/***********************************************/
+/* the buttons: as in the main window (micronsdr.qss) */
+QPushButton, QToolButton {
+background: {{color.button.background}};
+border: 1px solid {{color.button.border}};
+border-radius: 3px;
+color: {{color.button.text}};
+font-size: 10px;
+font-weight: bold;
+padding: 1px;
+}
+QToolButton[popupMode="1"] {
+padding-right: 16px;
+}
+QPushButton:hover, QToolButton:hover {
+background: {{color.button.hover.background}};
+}
+QPushButton:checked, QPushButton:pressed, QToolButton:checked, QToolButton:pressed {
+background: {{color.button.selected.background}};
+color: {{color.button.selected.text}};
+border: 1px solid {{color.button.selected.border}};
+}
+QPushButton:disabled, QToolButton:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}
+QPushButton:flat {
+border: none;
+background: transparent;
+}
+/***********************************************/
+/* the tabs: the raised field, the tab in use in the field of the page with an accent line */
+QTabWidget::pane {
+background: {{color.background.app}};
+border: 1px solid {{color.border}};
+top: -1px;
+}
+QTabWidget::tab-bar {
+left: 0px;
+}
+QTabBar {
+background: transparent;
+}
+QTabBar::tab {
+background: {{color.background.raised}};
+color: {{color.text.secondary}};
+border: 1px solid {{color.border}};
+border-bottom: 0px;
+border-top-left-radius: 3px;
+border-top-right-radius: 3px;
+min-width: 40px;
+padding: 4px 10px;
+margin-right: 1px;
+}
+QTabBar::tab:hover {
+background: {{color.background.hover}};
+color: {{color.text.primary}};
+}
+QTabBar::tab:selected {
+background: {{color.background.app}};
+color: {{color.text.bright}};
+border-top: 2px solid {{color.accent}};
+}
+QTabBar::tab:disabled {
+color: {{color.text.disabled}};
+}
+/***********************************************/
+/* the drop-down lists */
+QComboBox {
+background: {{color.background.raised}};
+border: 1px solid {{color.border}};
+border-radius: 3px;
+color: {{color.text.primary}};
+padding: 0px;
+min-width: 3em;
+}
+QComboBox:hover {
+border: 1px solid {{color.accent}};
+}
+QComboBox:on {
+border: 1px solid {{color.accent.bright}};
+}
+QComboBox:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.text.disabled}};
+}
+/* the edit field of an editable list: in the list's own field */
+QComboBox QLineEdit {
+background: transparent;
+border: 0px;
+padding: 0px;
+}
+QComboBox::drop-down {
+subcontrol-origin: padding;
+subcontrol-position: top right;
+width: 16px;
+border: 0px;
+background: transparent;
+}
+QComboBox::down-arrow {
+image: url(:images/arrows/arrow-down.png);
+}
+QComboBox QAbstractItemView {
+background: {{color.background.raised}};
+border: 1px solid {{color.border}};
+color: {{color.text.primary}};
+outline: 0px;
+padding: 2px;
+selection-background-color: {{color.accent.dim}};
+selection-color: {{color.text.bright}};
+}
+/***********************************************/
+/* the sliders: as the VOL row of the main window - a thin groove, the part up to the knob in the
+   accent colour, a round knob */
+QSlider {
+background: transparent;
+}
+QSlider::groove:horizontal {
+background: {{color.slider.groove}};
+height: 4px;
+border: 0px;
+border-radius: 2px;
+margin: 0px;
+}
+QSlider::sub-page:horizontal {
+background: {{color.slider.fill}};
+border-radius: 2px;
+}
+QSlider::add-page:horizontal {
+background: {{color.slider.groove}};
+border-radius: 2px;
+}
+QSlider::handle:horizontal {
+background: {{color.slider.handle}};
+width: 12px;
+height: 12px;
+margin: -4px 0px;
+border: 0px;
+border-radius: 6px;
+}
+QSlider::groove:vertical {
+background: {{color.slider.groove}};
+width: 4px;
+border: 0px;
+border-radius: 2px;
+margin: 0px;
+}
+QSlider::add-page:vertical {
+background: {{color.slider.fill}};
+border-radius: 2px;
+}
+QSlider::sub-page:vertical {
+background: {{color.slider.groove}};
+border-radius: 2px;
+}
+QSlider::handle:vertical {
+background: {{color.slider.handle}};
+width: 12px;
+height: 12px;
+margin: 0px -4px;
+border: 0px;
+border-radius: 6px;
+}
+QSlider::handle:hover {
+background: {{color.slider.handle.hover}};
+}
+QSlider::sub-page:horizontal:hover, QSlider::add-page:vertical:hover {
+background: {{color.slider.fill.hover}};
+}
+QSlider::groove:disabled, QSlider::add-page:horizontal:disabled, QSlider::sub-page:vertical:disabled {
+background: {{color.slider.groove.disabled}};
+}
+QSlider::sub-page:horizontal:disabled, QSlider::add-page:vertical:disabled {
+background: {{color.slider.fill.disabled}};
+}
+QSlider::handle:disabled {
+background: {{color.slider.handle.disabled}};
+}
+/***********************************************/
+/* the edit fields and the spin boxes */
+QLineEdit, QSpinBox, QDoubleSpinBox, QTimeEdit, QDateTimeEdit, QDateEdit {
+background: {{color.background.deep}};
+border: 1px solid {{color.border}};
+border-radius: 3px;
+color: {{color.text.primary}};
+padding: 0px 1px;
+selection-background-color: {{color.selection}};
+selection-color: {{color.text.bright}};
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus, QDateTimeEdit:focus {
+border: 1px solid {{color.accent}};
+}
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QTimeEdit:disabled, QDateTimeEdit:disabled {
+color: {{color.text.disabled}};
+border: 1px solid {{color.button.disabled.border}};
+}
+QAbstractSpinBox::up-button {
+subcontrol-origin: border;
+subcontrol-position: top right;
+width: 15px;
+border: 0px;
+background: transparent;
+}
+QAbstractSpinBox::down-button {
+subcontrol-origin: border;
+subcontrol-position: bottom right;
+width: 15px;
+border: 0px;
+background: transparent;
+}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+background: {{color.background.hover}};
+}
+QAbstractSpinBox::up-arrow {
+image: url(:images/arrows/arrow-up.png);
+}
+QAbstractSpinBox::down-arrow {
+image: url(:images/arrows/arrow-down.png);
+}
+QTextEdit, QPlainTextEdit, QTextBrowser {
+background: {{color.background.deep}};
+border: 1px solid {{color.border}};
+color: {{color.text.primary}};
+selection-background-color: {{color.selection}};
+}
+/***********************************************/
+/* the check boxes and the radio buttons: a dark square / circle, the accent when on */
+QCheckBox, QRadioButton {
+background: transparent;
+color: {{color.text.primary}};
+spacing: 4px;
+}
+QCheckBox:disabled, QRadioButton:disabled {
+color: {{color.text.disabled}};
+}
+QCheckBox::indicator, QRadioButton::indicator {
+width: 12px;
+height: 12px;
+background: {{color.background.deep}};
+border: 1px solid {{color.gray.500}};
+}
+QCheckBox::indicator {
+border-radius: 2px;
+}
+QRadioButton::indicator {
+border-radius: 7px;
+}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {
+border: 1px solid {{color.accent.bright}};
+}
+QCheckBox::indicator:checked {
+background: {{color.accent}};
+border: 1px solid {{color.accent.bright}};
+image: url(:images/checkbutton_unchacked.png);
+}
+QRadioButton::indicator:checked {
+background: {{color.accent.bright}};
+border: 3px solid {{color.background.deep}};
+}
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {
+border: 1px solid {{color.button.disabled.border}};
+}
+QCheckBox::indicator:checked:disabled {
+background: {{color.slider.fill.disabled}};
+image: url(:images/checkbutton_unchacked_disable.png);
+}
+/***********************************************/
+/* the group boxes: an opaque field (they overlap in the forms) in a frame, the title inside at
+   the top, centred - where the forms keep room for it */
+QGroupBox {
+background: {{color.background.app}};
+border: 1px solid {{color.border}};
+border-radius: 3px;
+color: {{color.text.primary}};
+}
+QGroupBox::title {
+subcontrol-origin: padding;
+subcontrol-position: top center;
+padding: 0px 3px;
+color: {{color.text.secondary}};
+}
+/***********************************************/
+/* the lists and the tables */
+QListView, QListWidget, QTreeView, QTreeWidget, QTableView, QTableWidget {
+background: {{color.background.deep}};
+alternate-background-color: {{color.gray.850}};
+border: 1px solid {{color.border}};
+color: {{color.text.primary}};
+gridline-color: {{color.border}};
+outline: 0px;
+selection-background-color: {{color.accent.dim}};
+selection-color: {{color.text.bright}};
+}
+QHeaderView::section {
+background: {{color.background.raised}};
+color: {{color.text.secondary}};
+border: 0px;
+border-right: 1px solid {{color.border}};
+border-bottom: 1px solid {{color.border}};
+padding: 2px 4px;
+}
+QTableCornerButton::section {
+background: {{color.background.raised}};
+border: 0px;
+}
+/***********************************************/
+/* the scroll bars: thin, a raised handle */
+QScrollBar:vertical {
+background: {{color.background.deep}};
+width: 10px;
+margin: 0px;
+border: 0px;
+}
+QScrollBar:horizontal {
+background: {{color.background.deep}};
+height: 10px;
+margin: 0px;
+border: 0px;
+}
+QScrollBar::handle:vertical {
+background: {{color.gray.600}};
+min-height: 20px;
+border-radius: 4px;
+margin: 1px;
+}
+QScrollBar::handle:horizontal {
+background: {{color.gray.600}};
+min-width: 20px;
+border-radius: 4px;
+margin: 1px;
+}
+QScrollBar::handle:hover {
+background: {{color.gray.500}};
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+width: 0px;
+height: 0px;
+border: 0px;
+background: transparent;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+background: transparent;
+}
+/***********************************************/
+QProgressBar {
+background: {{color.background.deep}};
+border: 1px solid {{color.border}};
+border-radius: 3px;
+color: {{color.text.primary}};
+text-align: center;
+}
+QProgressBar::chunk {
+background: {{color.accent}};
+border-radius: 2px;
+}
+QSplitter::handle {
+background: {{color.border}};
+}

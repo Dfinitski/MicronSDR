@@ -1,0 +1,33 @@
+/*
+ * nrsettings.qss - the settings of the noise reduction (NrSettingsWindow, v385: the right mouse
+ * button on the NR button): as the NNR / DFNR / NR2 tabs of AetherSDR's DSP settings - the
+ * section titles small, bold and muted, the names secondary, the values primary. The tabs, the
+ * sliders, the radio and check boxes come from controls.qss (the whole program).
+ */
+QLabel#nrSection {
+color: {{color.text.secondary}};
+font-size: 10px;
+font-weight: bold;
+}
+QLabel#nrName {
+color: {{color.text.secondary}};
+font-size: 11px;
+}
+QLabel#nrName:disabled, QLabel#nrValue:disabled {
+color: {{color.text.disabled}};
+}
+QLabel#nrValue {
+color: {{color.text.primary}};
+font-size: 11px;
+}
+QLabel#nrNote {
+color: {{color.text.disabled}};
+font-size: 10px;
+}
+QLabel#nrWarning {
+color: {{color.signal.label.yellow}};
+font-size: 11px;
+}
+QPushButton#nrReset {
+padding: 2px 8px;
+}

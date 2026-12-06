@@ -1,0 +1,53 @@
+/*
+ * about.qss - the style sheet of the About window of MicronSDR (v308), in the look of the main
+ * window: theme tokens in double braces (themes/deep_ocean.json), put in by Theme (Theme.h).
+ */
+/* the window: the field of the main window in a 1 px frame */
+QWidget#AboutClass {
+background: {{color.background.app}};
+border: 1px solid {{color.border}};
+}
+QLabel {
+background: transparent;
+color: {{color.text.primary}};
+}
+/* the title bar: as the top panel of the main window (30 px, its field) */
+QWidget#wdgTop {
+background: {{color.background.raised}};
+}
+QLabel#lbTitle {
+color: {{color.text.primary}};
+font-weight: bold;
+}
+QLabel#lbName {
+color: {{color.text.bright}};
+}
+QLabel#lbVersion {
+color: {{color.accent.bright}};
+}
+QLabel#lbAbout {
+color: {{color.text.primary}};
+}
+QLabel#lbCredits {
+color: {{color.text.secondary}};
+}
+/* the close button: as the window buttons of the main window */
+QPushButton#pbClose {
+background: {{color.button.background}};
+border: 1px solid {{color.button.border}};
+border-radius: 3px;
+color: {{color.button.text}};
+font-size: 15px;
+font-weight: normal;
+padding: 0px;
+min-width: 22px; max-width: 22px;
+min-height: 16px; max-height: 16px;
+}
+QPushButton#pbClose:hover {
+background: {{color.button.hover.background}};
+}
+QPushButton#pbClose:pressed {
+background: {{color.button.selected.background}};
+color: {{color.button.selected.text}};
+border: 1px solid {{color.button.selected.border}};
+}

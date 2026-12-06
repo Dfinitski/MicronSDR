@@ -1,0 +1,6 @@
+LIBRARY libfftw3f-3.dll
+EXPORTS
+fftwf_destroy_plan
+fftwf_execute
+fftwf_import_wisdom_from_string
+fftwf_plan_dft_1d

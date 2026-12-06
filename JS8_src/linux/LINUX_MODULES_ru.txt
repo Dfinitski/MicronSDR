@@ -1,0 +1,112 @@
+Модули MicronSDR для Linux: libftx.so (FT8 / FT4 / WSPR), libjs8.so (JS8), libfdv.so (FreeDV)
+==============================================================================================
+English: LINUX_MODULES.txt
+Журнал, 2026-11-15 (JS8 добавлен в тот же день). Этот же файл лежит во всех трёх папках linux.
+
+Где
+  C:\Users\user\Desktop\MicronSDR_64\FT_src\linux\      готовый модуль FTX и его тесты
+  C:\Users\user\Desktop\MicronSDR_64\JS8_src\linux\     готовый модуль JS8 и его тест
+  C:\Users\user\Desktop\MicronSDR_64\FreeDV_src\linux\  готовый модуль FreeDV и его тест
+  Исходники и скрипты сборки - в родительских папках (FT_src, JS8_src, FreeDV_src).
+
+Что там
+  FT_src\linux\
+    libftx.so          декодеры и кодеры FT8 / FT4 / WSPR из WSJT-X (GPL-3).
+                       API: FT_src\ftx_api.h (обычный C). Экспортирует только ftx_version,
+                       ftx_decode, wspr_decode, ftx_encode, wspr_encode.
+    test_ftx           декодирует WAV-файл (12000 Гц, моно, 16 бит) через libftx.so
+    ft8sim, ft4sim     генераторы тестовых сигналов WSJT-X (WAV FT8 / FT4)
+    wsprgen            генератор тестового сигнала WSPR (WAV на 2 мин)
+  JS8_src\linux\
+    libjs8.so          декодер JS8 из JS8Call 2.3+ (GPL-3), подрежимы Normal / Fast / Turbo / Slow.
+                       API: JS8_src\js8_api.h (обычный C). Экспортирует только js8_version,
+                       js8_period_samples, js8_decode, js8_encode. Вызывать из ОДНОГО потока
+                       (хранит планы FFT между вызовами).
+    test_js8           кодирует, модулирует и декодирует тестовые кадры во всех подрежимах;
+                       ./test_js8 file.wav 0 декодирует WAV (12 кГц моно 16 бит, один период)
+  FreeDV_src\linux\
+    libfdv.so          FreeDV: RADE V1, 1600, 700D, 700E. Звук float 48 кГц на входе / выходе,
+                       работает в собственном потоке. API: FreeDV_src\fdv_api.h. Экспортирует
+                       только fdv_*.
+    libcodec2.so.1.2   codec2 (LGPL-2.1), нужна libfdv.so. Держать в той же папке, что и
+                       libfdv.so (libfdv.so ищет её рядом с собой, rpath $ORIGIN).
+    test_fdv           тест: запись из эфира и петля TX -> RX
+
+Что нужно на целевой машине
+  Linux x86_64, glibc 2.35 или новее (Ubuntu 22.04+, Debian 12+, Fedora 36+).
+  Больше ничего: libgfortran, libquadmath, libstdc++, libgcc, opus и rade_c вшиты внутрь
+  (boost и Eigen - только заголовки, FFT - pocketfft внутри).
+  Проверить: ldd --version
+
+Как подключить к программе
+  1. Скопировать .so рядом с программой (или в папку из LD_LIBRARY_PATH).
+     FreeDV: libfdv.so и libcodec2.so.1.2 вместе.
+  2. Подключить ftx_api.h / js8_api.h / fdv_api.h; линковать с -L<папка> -lftx / -ljs8 / -lfdv,
+     либо загружать во время работы через dlopen("libftx.so") / dlopen("libjs8.so") /
+     dlopen("libfdv.so") и dlsym.
+  3. Import-библиотек как в Windows не нужно; API тот же, что и в Windows.
+  Замечания:
+    - FT8 / FT4: ftx_decode с nzhsym = 0 декодирует весь период за один вызов (версия 1.21).
+      Если вызывать по ходу периода самому - сначала на 41 или 47, потом на 50: один вызов
+      на 50 (глубина 2..3) декодирует старый буфер. ftx_version() возвращает 121.
+    - JS8: кадры - 12 символов алфавита JS8; распаковка в текст - varicode JS8Call, её делает
+      программа (в MicronSDR: Js8Panel).
+    - FreeDV: вызовы write / read только перекладывают отсчёты через FIFO, их можно вызывать
+      из аудио-callback.
+
+Проверка (запускать в папке linux; .so находится рядом с тестом)
+  FTX:
+    ./ft8sim "CQ N7DDC CN87" 1500 0.0 0.1 1.0 1 -15     -> 000000_000001.wav
+    ./test_ftx ft8 000000_000001.wav
+    ./ft4sim "CQ N7DDC CN87" 1500 0.0 0.1 1.0 1 -12     -> ./test_ftx ft4 000000_000001.wav
+    ./wsprgen "N7DDC CN87 37" -26 1500                  -> wspr_test.wav
+    ./test_ftx wspr wspr_test.wav 14.0956 3
+  JS8:
+    ./test_js8                           все подрежимы при 0 / -12 / -18 дБ
+  FreeDV (для тестовой записи нужны исходники rade_c; build_linux.sh их скачивает):
+    ./test_fdv offair <deps>/rade_c      декодирует FDV_offair.wav из rade_c -> offair_dec.wav
+    ./test_fdv loop   <deps>/rade_c      петля TX -> RX в каждом режиме -> loop_*.wav
+  Если после копирования из Windows файл не запускается: chmod +x test_ftx test_js8 ft8sim ...
+
+Результаты (2026-11-15)
+  FT8: -19 дБ на любой глубине, -22 дБ на глубине 3 (самое долгое окно 0.93 с).
+  FT4: -14 дБ. WSPR: "N7DDC CN87 37" на -26 дБ.
+  JS8 (как у DLL для Windows): Normal и Slow - 3 из 3 кадров при 0 / -12 / -18 дБ;
+  Fast и Turbo - 3 из 3 при 0 / -12 дБ (-18 дБ ниже их предела).
+  FreeDV, RADE из эфира: синхронизация через 0.55 с, 91 % в синхронизации, SNR 28 дБ,
+  позывные VK5KVA / VK3TPM.
+  FreeDV, петля RADE / 1600 / 700D / 700E: речь декодируется, позывной RADE N7DDC.
+
+Пересборка (на любом Linux x86_64)
+  FTX:    cd FT_src;     ./build_linux.sh
+          нужны gcc, g++, gfortran (Ubuntu: apt install gcc g++ gfortran)
+          FFTW не нужна: c/fftwf_pocketfft.cpp заменяет её на pocketfft (BSD-3).
+          FTX_SYSTEM_FFTW=1 ./build_linux.sh - взять системную FFTW (libfftw3-dev).
+  JS8:    cd JS8_src;    ./build_linux.sh
+          нужны g++ (gcc 11+, C++20) и заголовки boost и Eigen
+          (Ubuntu: apt install g++ libboost-dev libeigen3-dev; или BOOST_INC=... EIGEN_INC=...);
+          FFT: pocketfft (fft/), JS8_SYSTEM_FFTW=1 - системная FFTW.
+  FreeDV: cd FreeDV_src; ./build_linux.sh ~/fdv_deps
+          нужны git, cmake, make, gcc, g++, wget; скачивает зафиксированные версии codec2,
+          rade_c, opus (+ 183 МБ данных моделей opus) в указанную папку.
+  Все в конце пишут "== OK: ... needs glibc X or newer". Результат кладётся в сами FT_src /
+  JS8_src / FreeDV_src (чтобы обновить linux\, скопировать туда).
+  Сборка на более новой системе всё равно даёт glibc 2.35: FT_src/c/glibc_compat.c (fmod),
+  JS8_src/glibc_compat.c (fmod, fmodf, __isoc23_strtoul, arc4random) и
+  fdv_glibc_compat.c (__isoc23_strtoul, arc4random) с -Wl,--wrap. Для системы старее
+  glibc 2.35 собирать на ней самой.
+  Сборка для Windows (build.sh, build_win.sh) не менялась.
+
+Изменённые / новые файлы для Linux
+  FT_src:     build_linux.sh, c/fftwf_pocketfft.cpp, c/fftw/fftw3.h, c/pocketfft/,
+              c/glibc_compat.c, ftx_api.f90 + ftx_api.h (1.21: nzhsym = 0), test/test_ftx.c
+  JS8_src:    build_linux.sh, fft/ (pocketfft + переходник FFTW), glibc_compat.c
+              (JS8core.cpp, js8_api.h не менялись)
+  FreeDV_src: build_linux.sh, fdv_glibc_compat.c, test_fdv.cpp (пути - аргументами)
+  Подробнее: README.txt / README_ru.txt в каждой папке исходников.
+
+Лицензии
+  libftx.so: GPL-3 (WSJT-X, FT_src\COPYING, FT_src\AUTHORS); pocketfft BSD-3.
+  libjs8.so: GPL-3 (JS8Call, W6BAZ); boost BSL-1.0, Eigen MPL-2.0, pocketfft BSD-3.
+  libfdv.so: обёртка BSD-2, rade_c BSD-2, Opus BSD-3, rade_text / LDPC BSD-2;
+  libcodec2.so: LGPL-2.1 (отдельная библиотека, пользователь может её заменить).

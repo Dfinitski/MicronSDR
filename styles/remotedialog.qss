@@ -1,0 +1,41 @@
+/*
+ * remotedialog.qss - the window of the network transceivers (RemoteDialog: the Remote button of the
+ * main window, v389): the theme Deep Ocean. The list, its header, the edit fields and the check
+ * boxes come from controls.qss (the whole program); here: the field of the window, the muted line
+ * of the details, the row height, the size of the buttons and the Start button as the selected
+ * (accent) buttons of the theme.
+ */
+QDialog#RemoteDialog {
+background: {{color.background.app}};
+}
+QLabel#rdDetails {
+color: {{color.text.secondary}};
+}
+QTreeWidget {
+outline: 0;
+}
+QTreeWidget::item {
+height: 22px;
+}
+QPushButton {
+min-width: 110px;
+min-height: 28px;
+font-size: 11px;
+}
+QPushButton#rdStart {
+background: {{color.button.selected.background}};
+border: 1px solid {{color.button.selected.border}};
+color: {{color.button.selected.text}};
+}
+QPushButton#rdStart:hover {
+background: {{color.accent}};
+color: {{color.text.bright}};
+}
+QPushButton#rdStart:pressed {
+background: {{color.accent.dim}};
+}
+QPushButton#rdStart:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}

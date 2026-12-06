@@ -1,0 +1,10 @@
+<RCC>
+    <qresource prefix="/panshaders">
+        <file alias="pan_wf.frag.qsb">shaders/pan_wf.frag.qsb</file>
+        <file alias="rgl.vert.qsb">shaders/rgl.vert.qsb</file>
+        <file alias="rgl.frag.qsb">shaders/rgl.frag.qsb</file>
+        <file alias="rgl_line.vert.qsb">shaders/rgl_line.vert.qsb</file>
+        <file alias="rgl_line.frag.qsb">shaders/rgl_line.frag.qsb</file>
+        <file alias="rgl_wf.vert.qsb">shaders/rgl_wf.vert.qsb</file>
+    </qresource>
+</RCC>

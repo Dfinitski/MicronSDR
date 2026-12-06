@@ -1,0 +1,10 @@
+/*
+ * mempanelfield.qss - the field of the side panel (WdgMem, v365): the colour behind the frequency
+ * digits (gray.950, MicronSDR::setupButtonStyles). The panel's own sheet only (after controls.qss
+ * and mempanel.qss). ".QWidget" is the plain containers alone (the page, the parts, the column,
+ * the scroll area's field), not their subclasses: its buttons, edit fields and headers keep their
+ * own fields.
+ */
+.QWidget, QTabWidget, QScrollArea {
+background: {{color.gray.950}};
+}

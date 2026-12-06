@@ -1,0 +1,40 @@
+/*
+ * panzoom.qss - the width group at the bottom right of the waterfall (WdgGraph, v372): as AetherSDR's
+ * MicronSDR branch - the [-] [+] of its rate group (ButtonStyles "spectrum.rate.btn": half-transparent,
+ * a thin light frame, a muted bold glyph; hover lighter, pressed cyan) and the width text as its zoom
+ * text (muted, bold 12 px), on the group's own half-transparent backdrop (painted by WdgGraph). The
+ * buttons 20 x 20 (18 inside their 1 px frame; a style sheet's min-width overrides setFixedSize).
+ */
+/* v378: the group's own field transparent - the sheet of WdgMainGraph (QWidget { background-color:
+   gray.950 }) filled it, square and opaque; its backdrop is painted (WdgGraph ZoomGroup) */
+QWidget#panZoomGroup {
+background: transparent;
+}
+QPushButton {
+background: rgba(15,15,26,90);
+border: 1px solid rgba(144,160,176,110);
+border-radius: 2px;
+color: rgba(200,216,232,150);
+font-size: 13px;
+font-weight: bold;
+padding: 0px;
+margin: 0px;
+min-width: 18px;
+max-width: 18px;
+min-height: 18px;
+max-height: 18px;
+}
+QPushButton:hover {
+background: rgba(30,50,70,150);
+color: rgba(220,232,244,220);
+}
+QPushButton:pressed {
+background: rgba(0,180,216,150);
+color: #000000;
+}
+QLabel {
+background: transparent;
+color: rgba(200,216,232,150);
+font-size: 12px;
+font-weight: bold;
+}

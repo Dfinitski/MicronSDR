@@ -1,0 +1,202 @@
+/*
+ * micronsdr.qss - the style sheet of the main window of MicronSDR (and the windows it owns).
+ * The colours are the theme tokens in double braces (themes/deep_ocean.json), put in by Theme
+ * when the program starts (Theme.h). Moved here from micronsdr.ui in v295.
+ */
+QWidget { 
+background: {{color.background.app}};
+color: {{color.text.primary}};
+border: 0px;
+}
+/* the edit fields and the spin boxes of the window: on the field of the frequency display, as in
+   styles/controls.qss (the QWidget rule above is closer than that sheet and would give them the
+   field of the window) - v314 */
+QLineEdit, QSpinBox, QDoubleSpinBox, QTimeEdit, QDateTimeEdit, QTextEdit, QPlainTextEdit {
+background: {{color.background.deep}};
+}
+QComboBox {
+background: {{color.background.raised}};
+}
+QComboBox QLineEdit {
+background: transparent;
+}
+/***********************************************/
+/* The buttons: as the filter preset buttons of AetherSDR's RX Control applet (src/gui/ButtonStyles.cpp
+   "rx.preset", theme Deep Ocean): a raised dark field, a 1 px frame, rounded 3 px corners, 10 px
+   bold text; hover: a lighter field; selected (checked / pressed): the dim accent with a bright
+   accent frame (v296) */
+QPushButton {
+background: {{color.button.background}};
+border: 1px solid {{color.button.border}};
+border-radius: 3px;
+color: {{color.button.text}};
+font-size: 10px;
+font-weight: bold;
+padding: 1px;
+}
+QPushButton:hover {
+background: {{color.button.hover.background}};
+}
+QPushButton:checked, QPushButton:pressed {
+background: {{color.button.selected.background}};
+color: {{color.button.selected.text}};
+border: 1px solid {{color.button.selected.border}};
+}
+QPushButton:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}
+QPushButton:flat {
+border: none; /* no border for a flat push button */
+}
+/* v388: Start (the power button) has its own lit look when on (its red field, micronsdr.ui):
+   no selected frame of the theme around it - the frame stays as when it is off (the Remote button
+   next to it keeps its own frame: its own style sheet, MicronSDR::initRemoteButton) */
+QPushButton#pbStart:checked, QPushButton#pbStart:pressed, QPushButton#pbStart:checked:hover,
+QPushButton#pbStart:pressed:hover {
+border: 1px solid {{color.button.border}};
+}
+/* The small helper buttons (the property small = true, set in MicronSDR::setupButtonStyles): as the
+   HAM band buttons of AetherSDR's bottom panel (MainWindow.cpp, build 829): no field, a 1 px frame,
+   rounded 2 px corners, 9 px normal text in the secondary colour; hover: the primary text colour;
+   checked: the primary text in a dim accent frame */
+QPushButton[small="true"] {
+background: transparent;
+border: 1px solid {{color.button.small.border}};
+border-radius: 2px;
+color: {{color.button.small.text}};
+font-size: 9px;
+font-weight: normal;
+padding: 0px;
+}
+QPushButton[small="true"]:hover {
+background: transparent;
+color: {{color.button.small.hover.text}};
+}
+QPushButton[small="true"]:checked {
+background: transparent;
+color: {{color.button.small.checked.text}};
+border: 1px solid {{color.button.small.checked.border}};
+}
+QPushButton[small="true"]:pressed {
+border: 1px solid {{color.button.small.checked.border}};
+}
+QPushButton[small="true"]:disabled {
+background: transparent;
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}
+/* the window buttons of the top panel keep their glyph size */
+QPushButton#pbClose { font-size: 15px; font-weight: normal; padding: 0px; }
+QPushButton#pbShowFullScreen { font-size: 12px; padding: 0px; }
+/***********************************************/
+/* the sliders, the check boxes, the spin boxes: styles/controls.qss (the whole program, v310) */
+/***********************************************/
+/* the tool buttons (FDV with its menu): as the buttons */
+QToolButton {
+background: {{color.button.background}};
+border: 1px solid {{color.button.border}};
+border-radius: 3px;
+color: {{color.button.text}};
+font-size: 10px;
+font-weight: bold;
+padding: 1px;
+}
+QToolButton[popupMode="1"] { /* only for MenuButtonPopup */
+padding-right: 20px; /* make way for the popup button */
+}
+QToolButton:hover {
+background: {{color.button.hover.background}};
+}
+QToolButton:checked, QToolButton:pressed {
+background: {{color.button.selected.background}};
+color: {{color.button.selected.text}};
+border: 1px solid {{color.button.selected.border}};
+}
+QToolButton:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}
+/***********************************************/
+/* the voice keyer buttons: the button look with their images */
+QPushButton#pbVoicePlay { image: url(://images/play_unpress.png); }
+QPushButton#pbVoicePlay:disabled { image: url(://images/play_disable.png); }
+QPushButton#pbVoicePlay:pressed, QPushButton#pbVoicePlay:checked { image: url(://images/play_press.png); }
+QPushButton#pbVoiceRec { image: url(://images/rec_unpress.png); }
+QPushButton#pbVoiceRec:disabled { image: url(://images/rec_disable.png); }
+QPushButton#pbVoiceRec:pressed, QPushButton#pbVoiceRec:checked { image: url(://images/rec_press.png); }
+/***********************************************/
+/* The band buttons (160M .. GEN): a group of a fixed length, kept at the right; a narrower window
+   shrinks them (v298, MicronSDR::setupBandGroup). A third shorter than the 120 px of the form */
+#widget_6 QPushButton {
+max-width: 50px; /* v318: the button 54 px with the frame and the padding, 20 % less than the 68 px of v317 */
+}
+/* The filter width buttons (pbF0 .. pbF8): the same, a third shorter than the 160 px of the form
+   (v299, MicronSDR::setupBandGroup); the panorama memory buttons after them stay as they are */
+QPushButton#pbF0, QPushButton#pbF1, QPushButton#pbF2, QPushButton#pbF3, QPushButton#pbF4,
+QPushButton#pbF5, QPushButton#pbF6, QPushButton#pbF7, QPushButton#pbF8 {
+max-width: 106px;
+}
+/***********************************************/
+/* The slider group of the second row (VOL / monitor, RF, Drive, MIC / Speed): a fixed length,
+   the group kept at the right; a narrower window shrinks them (v291) */
+QSlider#slVol, QSlider#slMonVol, QSlider#slAgc, QSlider#slDrive, QSlider#slMic, QSlider#slSpeed {
+max-width: 140px;
+}
+/* Their look: AetherSDR, theme Deep Ocean (themes/deep-ocean.json: color.slider.*, color.accent;
+   the slider style of its title bar: a thin groove, a round knob, the part up to the knob in the
+   accent colour) - v292 */
+QSlider#slVol::groove:horizontal, QSlider#slMonVol::groove:horizontal, QSlider#slAgc::groove:horizontal,
+QSlider#slDrive::groove:horizontal, QSlider#slMic::groove:horizontal, QSlider#slSpeed::groove:horizontal {
+background: {{color.slider.groove}};
+height: 4px;
+border: 0px;
+border-radius: 2px;
+margin: 0px;
+}
+QSlider#slVol::sub-page:horizontal, QSlider#slMonVol::sub-page:horizontal, QSlider#slAgc::sub-page:horizontal,
+QSlider#slDrive::sub-page:horizontal, QSlider#slMic::sub-page:horizontal, QSlider#slSpeed::sub-page:horizontal {
+background: {{color.slider.fill}};
+border-radius: 2px;
+}
+QSlider#slVol::add-page:horizontal, QSlider#slMonVol::add-page:horizontal, QSlider#slAgc::add-page:horizontal,
+QSlider#slDrive::add-page:horizontal, QSlider#slMic::add-page:horizontal, QSlider#slSpeed::add-page:horizontal {
+background: {{color.slider.groove}};
+border-radius: 2px;
+}
+QSlider#slVol::handle:horizontal, QSlider#slMonVol::handle:horizontal, QSlider#slAgc::handle:horizontal,
+QSlider#slDrive::handle:horizontal, QSlider#slMic::handle:horizontal, QSlider#slSpeed::handle:horizontal {
+background: {{color.slider.handle}};
+width: 12px;
+height: 12px;
+margin: -4px 0px;
+border: 0px;
+border-radius: 6px;
+}
+QSlider#slVol::handle:horizontal:hover, QSlider#slMonVol::handle:horizontal:hover, QSlider#slAgc::handle:horizontal:hover,
+QSlider#slDrive::handle:horizontal:hover, QSlider#slMic::handle:horizontal:hover, QSlider#slSpeed::handle:horizontal:hover {
+background: {{color.slider.handle.hover}};
+}
+QSlider#slVol::sub-page:horizontal:hover, QSlider#slMonVol::sub-page:horizontal:hover, QSlider#slAgc::sub-page:horizontal:hover,
+QSlider#slDrive::sub-page:horizontal:hover, QSlider#slMic::sub-page:horizontal:hover, QSlider#slSpeed::sub-page:horizontal:hover {
+background: {{color.slider.fill.hover}};
+}
+QSlider#slVol::groove:horizontal:disabled, QSlider#slMonVol::groove:horizontal:disabled, QSlider#slAgc::groove:horizontal:disabled,
+QSlider#slDrive::groove:horizontal:disabled, QSlider#slMic::groove:horizontal:disabled, QSlider#slSpeed::groove:horizontal:disabled,
+QSlider#slVol::add-page:horizontal:disabled, QSlider#slMonVol::add-page:horizontal:disabled, QSlider#slAgc::add-page:horizontal:disabled,
+QSlider#slDrive::add-page:horizontal:disabled, QSlider#slMic::add-page:horizontal:disabled, QSlider#slSpeed::add-page:horizontal:disabled {
+background: {{color.slider.groove.disabled}};
+}
+QSlider#slVol::sub-page:horizontal:disabled, QSlider#slMonVol::sub-page:horizontal:disabled, QSlider#slAgc::sub-page:horizontal:disabled,
+QSlider#slDrive::sub-page:horizontal:disabled, QSlider#slMic::sub-page:horizontal:disabled, QSlider#slSpeed::sub-page:horizontal:disabled {
+background: {{color.slider.fill.disabled}};
+}
+QSlider#slVol::handle:horizontal:disabled, QSlider#slMonVol::handle:horizontal:disabled, QSlider#slAgc::handle:horizontal:disabled,
+QSlider#slDrive::handle:horizontal:disabled, QSlider#slMic::handle:horizontal:disabled, QSlider#slSpeed::handle:horizontal:disabled {
+background: {{color.slider.handle.disabled}};
+}
+/***********************************************/
+/* (the side panel, WdgMem: styles/mempanel.qss, its own sheet - v350) */
+/***********************************************/

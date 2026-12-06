@@ -1,0 +1,38 @@
+# Qt Creator / qmake build output
+build/
+build-*/
+debug/
+release/
+Makefile*
+*.pro.user
+*.pro.user.*
+.qmake.stash
+object_script.*
+ui_*.h
+moc_*.cpp
+qrc_*.cpp
+*.o
+*.obj
+*.a
+!win64/libportaudio.dll.a
+.qtcreator/
+
+# the libraries' own build output
+FT_src/build/
+JS8_src/build/
+*.mod
+*.exe
+build.log
+
+# Microsoft's font: not redistributable, copied locally (README.md)
+images/font/Times_New_Roman.ttf
+
+# local files of the author
+design_backup/
+command_memory.txt
+PageHeap_*.reg
+opus_data-*.tar.gz
+Config_*.cfg
+Options.ini
+calibration.txt
+*.log

@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>themes/deep_ocean.json</file>
+        <file>styles/micronsdr.qss</file>
+        <file>styles/about.qss</file>
+        <file>styles/menu.qss</file>
+        <file>styles/controls.qss</file>
+        <file>styles/decoders.qss</file>
+        <file>styles/strips.qss</file>
+        <file>styles/mempanel.qss</file>
+        <file>styles/panheader.qss</file>
+        <file>styles/mempanelfield.qss</file>
+        <file>styles/panzoom.qss</file>
+        <file>styles/nrsettings.qss</file>
+        <file>styles/remotedialog.qss</file>
+    </qresource>
+</RCC>

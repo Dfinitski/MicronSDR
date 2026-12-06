@@ -1,0 +1,3 @@
+# Keep every file byte for byte as it is (some sources are CRLF, most LF; the build does
+# not care, and the diffs stay clean)
+* -text

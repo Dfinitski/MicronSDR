@@ -1,0 +1,85 @@
+/*
+ * decoders.qss - the FTX and JS8 decoder windows (FtPanel, Js8Panel), v320: the theme of the
+ * program (styles/controls.qss does the controls) and what these windows need of their own -
+ * the sizes their layouts were made with. Tokens in double braces: themes/deep_ocean.json.
+ */
+QWidget#FtPanel, QWidget#Js8Panel {
+background: {{color.background.app}};
+}
+/* the group boxes: the title above the frame, as the windows were laid out */
+QGroupBox {
+margin-top: 8px;
+padding-top: 0px;
+}
+QGroupBox::title {
+subcontrol-origin: margin;
+subcontrol-position: top left;
+left: 6px;
+padding: 0px 3px;
+}
+QLineEdit, QSpinBox, QComboBox {
+min-height: 18px;
+}
+QPushButton, QToolButton {
+padding: 2px 8px;
+}
+QToolButton::menu-indicator {
+image: none;
+}
+QProgressBar {
+height: 8px;
+}
+/* JS8: the automatic replies on, the reply waiting for its confirmation, Send */
+QPushButton#js8Auto:checked {
+background: {{color.decoder.auto.checked}};
+border: 1px solid {{color.decoder.auto.border}};
+}
+QWidget#js8Confirm {
+background: {{color.decoder.confirm}};
+}
+QPushButton#js8Send {
+background: {{color.decoder.send}};
+border: 1px solid {{color.decoder.send.border}};
+font-weight: bold;
+}
+QPushButton#js8Send:disabled {
+background: {{color.button.disabled.background}};
+border: 1px solid {{color.button.disabled.border}};
+color: {{color.button.disabled.text}};
+}
+/* JS8: the outgoing text while it is sent */
+QPlainTextEdit#js8Tx[sending="true"] {
+background: {{color.decoder.sending.background}};
+color: {{color.decoder.sending.text}};
+border: 1px solid {{color.decoder.sending.border}};
+}
+/* the RX / TX frequencies, DT, the next repeats */
+QLabel#ftRx { color: {{color.decoder.rx}}; }
+QLabel#ftTx { color: {{color.decoder.tx}}; }
+QLabel[dt="good"] { color: {{color.decoder.good}}; }
+QLabel[dt="bad"] { color: {{color.decoder.bad}}; }
+QLabel#js8Next { color: {{color.accent.bright}}; }
+/* FT / JS8: the state of the transmitter */
+QLabel#txState[state="rxonly"] { color: {{color.text.secondary}}; }
+QLabel#txState[state="tx"] { color: {{color.text.bright}}; background: {{color.decoder.tx.on}}; padding: 1px 4px; }
+QLabel#txState[state="sending"] { color: {{color.decoder.bad}}; }
+QLabel#txState[state="idle"] { color: {{color.text.bright}}; background: {{color.background.deep}}; padding: 1px 4px; }
+QLabel#txState[state="rx"] { color: {{color.decoder.good}}; }
+/* FT: Enable TX on (red), the small buttons, the message buttons Tx1 .. Tx6 */
+QPushButton#ftEnable {
+padding: 2px 5px;
+}
+QPushButton#ftEnable:checked {
+background: {{color.decoder.tx.on}};
+border: 1px solid {{color.decoder.bad}};
+}
+QPushButton#ftCompact {
+padding: 2px 5px;
+}
+QPushButton#ftTxMsg {
+padding: 1px 2px;
+}
+QPushButton#ftTxMsg:checked {
+background: {{color.decoder.send}};
+border: 1px solid {{color.decoder.send.border}};
+}

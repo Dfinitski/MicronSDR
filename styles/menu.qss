@@ -1,0 +1,46 @@
+/*
+ * menu.qss - the drop-down lists of MicronSDR (Preamp, AGC, Step, the quick memory, NR, FreeDV,
+ * PureSignal ...: QMenu), v309. The colours are the theme tokens in double braces
+ * (themes/deep_ocean.json), put in by Theme (Theme.h). As the menus of AetherSDR (Deep Ocean):
+ * the raised field in a 1 px frame, the item under the pointer in the dim accent.
+ */
+QMenu {
+background: {{color.background.raised}};
+border: 1px solid {{color.border}};
+color: {{color.text.primary}};
+padding: 2px;
+}
+QMenu::item {
+background: transparent;
+padding: 3px 18px 3px 22px;
+border: 1px solid transparent;
+border-radius: 2px;
+}
+QMenu::item:selected {
+background: {{color.accent.dim}};
+border: 1px solid {{color.accent}};
+color: {{color.text.bright}};
+}
+QMenu::item:disabled {
+color: {{color.text.disabled}};
+}
+QMenu::separator {
+height: 1px;
+background: {{color.border}};
+margin: 3px 6px;
+}
+/* the mark of the item in use (checkable items): a small accent square */
+QMenu::indicator {
+width: 8px;
+height: 8px;
+left: 7px;
+}
+QMenu::indicator:checked {
+background: {{color.accent.bright}};
+border: 1px solid {{color.accent.bright}};
+border-radius: 2px;
+}
+QMenu::indicator:unchecked {
+background: transparent;
+border: 1px solid transparent;
+}

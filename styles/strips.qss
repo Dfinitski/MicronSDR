@@ -1,0 +1,116 @@
+/*
+ * strips.qss - the strips under the panorama: the CW messages (CwPanel, button CWM), the CW
+ * decoder (CwdPanel, CW), the RTTY decoder (RtdPanel, RTTY) and FreeDV (FdvPanel), v321; each
+ * strip sets it as its own style sheet. The theme of the program with the compact sizes the
+ * strips were made with. Tokens in double braces: themes/deep_ocean.json.
+ */
+#CwPanel, #CwdPanel, #RtdPanel, #FdvPanel {
+background: {{color.background.app}};
+border-top: 1px solid {{color.border}};
+}
+QPushButton, QToolButton {
+background: {{color.button.background}};
+color: {{color.button.text}};
+border: 1px solid {{color.button.border}};
+border-radius: 3px;
+padding: 0px 6px;
+font-size: 10px;
+font-weight: bold;
+}
+#CwPanel QPushButton {
+padding: 0px;
+}
+QToolButton {
+padding: 0px 14px 0px 6px;
+}
+QToolButton::menu-indicator {
+subcontrol-position: right center;
+right: 3px;
+}
+QPushButton:hover, QToolButton:hover {
+background: {{color.button.hover.background}};
+}
+QPushButton:checked, QPushButton:pressed {
+background: {{color.button.selected.background}};
+color: {{color.button.selected.text}};
+border: 1px solid {{color.button.selected.border}};
+}
+/* a CW message going out: red */
+#CwPanel QPushButton:checked {
+background: {{color.strip.send}};
+color: {{color.text.bright}};
+border: 1px solid {{color.strip.send.border}};
+}
+QPushButton:disabled, QToolButton:disabled {
+background: {{color.button.disabled.background}};
+color: {{color.button.disabled.text}};
+border: 1px solid {{color.button.disabled.border}};
+}
+QLineEdit {
+background: {{color.background.deep}};
+color: {{color.text.bright}};
+border: 1px solid {{color.border}};
+border-radius: 2px;
+padding: 0px 4px;
+selection-background-color: {{color.selection}};
+selection-color: {{color.text.bright}};
+}
+/* the texts of the decoders: bold, no visible selection (the newest is kept selected) */
+#CwdPanel QLineEdit, #RtdPanel QLineEdit, #FdvPanel QLineEdit {
+font-weight: bold;
+}
+#CwdPanel QLineEdit, #RtdPanel QLineEdit {
+selection-background-color: {{color.background.deep}};
+selection-color: {{color.text.secondary}};
+}
+#FdvPanel QLineEdit:read-only {
+background: {{color.background.raised}};
+selection-background-color: {{color.background.raised}};
+selection-color: {{color.text.bright}};
+}
+/* the CW messages: the field typed in, the one going out */
+#CwPanel QLineEdit {
+color: {{color.text.primary}};
+selection-background-color: {{color.strip.send}};
+}
+#CwPanel QLineEdit:focus {
+border: 1px solid {{color.accent}};
+background: {{color.background.raised}};
+}
+#CwPanel QLineEdit[sending="true"] {
+border: 1px solid {{color.strip.send}};
+color: {{color.text.secondary}};
+}
+QLineEdit:disabled {
+background: {{color.button.disabled.background}};
+color: {{color.text.disabled}};
+border: 1px solid {{color.button.disabled.border}};
+}
+QLabel {
+background: transparent;
+color: {{color.text.secondary}};
+padding: 0px 2px;
+}
+#FdvPanel QLabel {
+font-weight: bold;
+}
+/* the level of the decoder: bright while the signal is decoded */
+QLabel[open="true"] {
+color: {{color.strip.open}};
+font-weight: bold;
+}
+QLabel[open="false"] {
+color: {{color.text.disabled}};
+}
+QSpinBox {
+background: {{color.background.deep}};
+color: {{color.text.primary}};
+border: 1px solid {{color.border}};
+border-radius: 2px;
+padding: 0px 2px;
+}
+QSpinBox:disabled {
+background: {{color.button.disabled.background}};
+color: {{color.text.disabled}};
+border: 1px solid {{color.button.disabled.border}};
+}
