@@ -50,8 +50,7 @@ MicronSDR — свободная программа под лицензией **
 Подробнее: [win64/README_win64_ru.txt](win64/README_win64_ru.txt) (DLL времени выполнения и
 откуда они), библиотеки, собираемые здесь из исходников: `WDSP_src\` (WDSP,
 `build_wdsp_win64.bat`), `FT_src\` (FT8 / FT4 / WSPR), `JS8_src\` (JS8), `FreeDV_src\`
-(FreeDV / RADE). `BUILD_WIN64_ru.txt` — старая пошаговая инструкция (написана для Qt 5.15;
-часть про Qt заменяют комплект Qt 6 и шаги выше).
+(FreeDV / RADE). Пошагово, с частыми проблемами: [BUILD_WIN64_ru.txt](BUILD_WIN64_ru.txt).
 
 Изменения по версиям: [QT6_PORT_ru.txt](QT6_PORT_ru.txt) ([English](QT6_PORT.txt)).
 

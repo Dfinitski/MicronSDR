@@ -50,8 +50,7 @@ runs; after changing a shader: Build -> Run qmake.
 More: [win64/README_win64.txt](win64/README_win64.txt) (the run-time DLLs and where they come
 from), the libraries built from source here: `WDSP_src\` (WDSP, `build_wdsp_win64.bat`),
 `FT_src\` (FT8 / FT4 / WSPR), `JS8_src\` (JS8), `FreeDV_src\` (FreeDV / RADE).
-`BUILD_WIN64.txt` is the older step-by-step guide (written for Qt 5.15; the Qt 6 kit and
-the steps above replace its Qt part).
+Step by step, with the common problems: [BUILD_WIN64.txt](BUILD_WIN64.txt).
 
 The changes, version by version: [QT6_PORT.txt](QT6_PORT.txt) ([Russian](QT6_PORT_ru.txt)).
 

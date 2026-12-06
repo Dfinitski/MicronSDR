@@ -1,103 +1,100 @@
 =====================================================================
- MicronSDR (Micron-TRX) - building the 64-bit version for Windows
+ MicronSDR (Micron-TRX) - building the program for Windows x64
  Russian version: BUILD_WIN64_ru.txt
  Qt Creator only, no command line.
 =====================================================================
 
-Version of these instructions: 11.10.2026. Tested on Windows x64,
-Qt 5.15.2 + MinGW 8.1.0 64-bit, Qt Creator.
+Version of these instructions: 05.12.2026 (MicronSDR v401).
+Qt 6.12.0 + MinGW 64-bit, Qt Creator, Windows 10 / 11 x64.
+
+Below <PROJECT> is the folder of the sources (the clone of
+https://github.com/Dfinitski/MicronSDR), for example
+C:\Users\<you>\Desktop\MicronSDR_64.
 
 
 ---------------------------------------------------------------------
 1. WHAT MUST BE INSTALLED
 ---------------------------------------------------------------------
 
-1.1. Qt 5.15.2 with the 64-bit MinGW. Check in Explorer that both
-     folders exist:
-         C:\Qt\5.15.2\mingw81_64        (Qt itself, 64 bit)
-         C:\Qt\Tools\mingw810_64        (the MinGW 8.1.0 compiler, 64 bit)
+1.1. Qt 6.12.0 (6.7 at least) with MinGW 64-bit and Qt Creator.
+     Download the Qt Online Installer from https://www.qt.io/download-qt-installer
+     (a free Qt account is needed). Choose in "Select Components":
+         Qt -> Qt 6.12.0 -> MinGW ... 64-bit
+         Qt -> Qt 6.12.0 -> Additional Libraries -> Qt Shader Tools
+         Qt -> Developer and Designer Tools -> MinGW ... 64-bit
+         Qt -> Developer and Designer Tools -> Qt Creator
+     Already have Qt: Start -> Qt -> Qt Maintenance Tool ->
+     "Add or remove components" and tick the same.
 
-     If one is missing: Start -> Qt -> Qt Maintenance Tool ->
-     "Add or remove components" -> tick
-         Qt -> Qt 5.15.2 -> MinGW 8.1.0 64-bit
-         Qt -> Developer and Designer Tools -> MinGW 8.1.0 64-bit
-     and press Next / Update.
+     Check in Explorer that these exist:
+         C:\Qt\6.12.0\mingw_64\bin\qsb.exe   (Qt Shader Tools)
+         C:\Qt\Tools\mingw..._64\bin\gcc.exe  (the compiler)
+     Without qsb.exe qmake stops with "qsb not found".
 
-1.2. The FTDI driver (CDM), the one already installed for Micron-TRX.
-     A separate ftd2xx.dll next to the program is NOT needed: the
-     64-bit program takes the 64-bit ftd2xx.dll from
-     C:\Windows\System32, installed by the driver.
+1.2. The FTDI driver (CDM) of Micron-TRX - the one already installed
+     for the transceiver. The program takes the 64-bit ftd2xx.dll
+     that the driver puts in C:\Windows\System32. Nothing else is
+     needed (ftd2xx.dll is not in the repository).
 
-1.3. For the remote connection over the internet (a station at
-     micronsdr.com, wss://): micron-server next to this folder
-     (Desktop\Micron-Server), built once with its build_win.bat. The
-     build takes its TLS library (build-win\libmbedtls.a, mbedTLS)
-     from there; no OpenSSL DLLs are needed. Without it everything
-     else works; qmake says "mbedTLS not found".
-
-
----------------------------------------------------------------------
-2. WHAT MUST BE IN THE PROJECT FOLDER
----------------------------------------------------------------------
-
-The project folder (below <PROJECT>): C:\Users\user\Desktop\ExpertSDR_64
-
-<PROJECT>\win64 must hold:
-
-    DttSP.dll, DttSP2.dll, DttSP3.dll     DSP (already there)
-    libportaudio.dll, libportaudio.dll.a, portaudio.h,
-    pa_win_wasapi.h, pa_win_waveformat.h  PortAudio x64 (already there)
-    libfftw3f-3.dll                       FFTW x64  (*)
-    fftw3.h                               FFTW x64  (*)
-
-(*) If these two files are missing: on fftw.org, section
-    "Download" -> "Windows", download fftw-3.3.5-dll64.zip
-    (64-bit version), open it in Explorer and copy ONLY
-    libfftw3f-3.dll and fftw3.h into <PROJECT>\win64.
-    Note: exactly libfftw3f-3.dll is needed (with the letter f,
-    float), not libfftw3-3.dll.
-
-Do not touch the portaudio_win folder (the 32-bit PortAudio): the
-32-bit build needs it.
+1.3. Optional - the remote mode over the internet (a station at
+     micronsdr.com, wss://): the micron-server sources next to
+     <PROJECT>, as a folder named Micron-Server
+     (Desktop\Micron-Server), built once with its build_win.bat.
+     MicronSDR takes its TLS library (build-win\libmbedtls.a,
+     mbedTLS) from there; no OpenSSL DLLs. Without it everything else
+     works, the remote mode in the local network too; qmake then
+     warns "mbedTLS not found".
 
 
 ---------------------------------------------------------------------
-3. OPEN THE PROJECT AND CHOOSE THE 64-BIT KIT
+2. ONE FILE TO ADD: THE FONT TIMES NEW ROMAN
+---------------------------------------------------------------------
+
+The program has the font Times New Roman inside. It is Microsoft's
+font and may not be published, so it is not in the repository.
+Every Windows has it. Copy
+
+    C:\Windows\Fonts\times.ttf
+
+into the project as
+
+    <PROJECT>\images\font\Times_New_Roman.ttf
+
+(Explorer: open C:\Windows\Fonts, find "Times New Roman Regular",
+copy it to <PROJECT>\images\font and rename the copy to
+Times_New_Roman.ttf.) Without it the build stops with an error of
+rcc: "Cannot find file 'images/font/Times_New_Roman.ttf'".
+
+Everything else is in the repository: the DLLs and models in
+<PROJECT>\win64 (WDSP, FFTW, PortAudio, Opus, FreeDV, the FT8 / JS8
+decoders, ONNX Runtime, DeepFilterNet, the CW / RTTY models), the
+pictures, styles and themes.
+
+
+---------------------------------------------------------------------
+3. OPEN THE PROJECT AND CHOOSE THE KIT
 ---------------------------------------------------------------------
 
 3.1. Qt Creator -> File -> Open File or Project... ->
      <PROJECT>\MicronSDR.pro
-     (up to build v232 the project file was ExpertSDR.pro and the
-     program ExpertSDR.exe; the Qt Creator settings of the old project
-     are carried over in <PROJECT>\.qtcreator\MicronSDR.pro.user)
 
-3.2. Press "Projects" on the left (the wrench icon).
+3.2. The first time Qt Creator shows "Configure Project": tick the
+     kit
+         Desktop Qt 6.12.0 MinGW 64-bit
+     and press "Configure Project". (Later: "Projects" on the left,
+     the wrench icon; under "Build & Run" click the kit to enable it.)
 
-3.3. Under "Build & Run", in the list of kits find
-         Desktop Qt 5.15.2 MinGW 64-bit
-     If it is grey, click it to enable it.
+3.3. Projects -> Build: at the top, in "Edit build configuration",
+     choose "Release".
 
-3.4. Click "Build" under "Desktop Qt 5.15.2 MinGW 64-bit".
+3.4. "Build directory": a folder of its own outside <PROJECT>, for
+     example
+         C:\Users\<you>\Desktop\Release64
+     The folder name must not contain spaces or non-Latin letters.
 
-3.5. At the top, in "Edit build configuration", choose "Release".
-
-3.6. In "Build directory" enter
-         C:\Users\user\Desktop\Release64
-     (a separate folder for the 64-bit build only!).
-
-3.7. Make sure "Build Steps" has two steps:
-         qmake: qmake.exe MicronSDR.pro -spec win32-g++ ...
-         Make:  mingw32-make.exe ... in C:\Users\user\Desktop\Release64
-     If the Make step is missing: "Add Build Step" -> "Make".
-
-3.8. (Only if the 32-bit version is needed too.) Click "Build" under
-     "Desktop Qt 5.15.2 MinGW 32-bit" and check that it has its own
-     folder, C:\Users\user\Desktop\Release. The two versions must not
-     be built into one folder.
-
-3.9. At the bottom left, above the green run button, there is a
+3.5. At the bottom left, above the green run button, there is a
      monitor icon. Click it and choose:
-         Kit:   Desktop Qt 5.15.2 MinGW 64-bit
+         Kit:   Desktop Qt 6.12.0 MinGW 64-bit
          Build: Release
 
 
@@ -108,15 +105,22 @@ Do not touch the portaudio_win folder (the 32-bit PortAudio): the
 4.1. Menu Build -> Run qmake.
      Open the "General Messages" tab at the bottom. It must show
          Project MESSAGE: 64-bit build, PortAudio: .../win64/libportaudio.dll
+         Project MESSAGE: wss:// with mbedTLS: ...   (only with 1.3)
          Project MESSAGE: 64-bit build: run-time files go to .../Release64/release
-     If it says "32-bit build" instead, the wrong kit is selected
-     (back to 3.9).
-     The warnings "DttSP x64 not found" or "FFTW x64 not found" mean
-     that files are missing in win64 (section 2).
+     qmake also compiles the shaders of the panorama (shaders\*.vert,
+     *.frag -> *.qsb) with qsb.
+
+     "MicronSDR needs Qt 6.7 or newer"  - a Qt 5 or an old Qt 6 kit is
+                                          selected (back to 3.2 / 3.5).
+     "qsb not found"                    - Qt Shader Tools are missing (1.1).
+     "WDSP x64 not found", "FFTW x64 not found" - files are missing in
+                                          <PROJECT>\win64 (the clone is
+                                          incomplete).
+     "mbedTLS not found"                - only a warning (see 1.3).
 
 4.2. Menu Build -> Rebuild Project "MicronSDR".
      The progress is in the "Compile Output" tab (Alt+4). The first
-     build takes 1-2 minutes. At the end it must say:
+     build takes a few minutes. At the end it must say:
          The process "...mingw32-make.exe" exited normally.
 
 4.3. If the build stopped on an error: in "Compile Output" right
@@ -129,90 +133,101 @@ Do not touch the portaudio_win folder (the 32-bit PortAudio): the
 ---------------------------------------------------------------------
 
 After the build everything needed to run is copied by itself into
-C:\Users\user\Desktop\Release64\release (no windeployqt needed):
+Release64\release (no windeployqt needed):
 
-    MicronSDR.exe
-    DttSP.dll, DttSP2.dll, DttSP3.dll, libportaudio.dll, libfftw3f-3.dll
-    Qt5Core.dll, Qt5Gui.dll, Qt5Widgets.dll, Qt5OpenGL.dll, Qt5Svg.dll
-    libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll
+    MicronSDR.exe, MicronSDR.map (the linker map: a crash report in
+                   the log names functions by it)
+    from win64: libwdsp.dll, libwdsp_avx2.dll, libfftw3-3.dll,
+                libportaudio.dll, libopus.dll, libfdv.dll, libcodec2.dll,
+                libftx.dll, libjs8.dll, onnxruntime.dll, deepfilter.dll,
+                model.onnx(.json), deeprtty.onnx(.json),
+                DeepFilterNet3_onnx.tar.gz, cty.dat and the licenses
+    Qt:         Qt6Core, Qt6Gui, Qt6Widgets, Qt6Concurrent, Qt6Svg,
+                Qt6Network .dll, d3dcompiler_47.dll
+    MinGW:      libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll
     platforms\qwindows.dll
     imageformats\qjpeg.dll, qico.dll, qsvg.dll
-    styles\qwindowsvistastyle.dll
+    styles\qmodernwindowsstyle.dll
     iconengines\qsvgicon.dll
-    Resources\*.jpg          (panorama backgrounds)
+    tls\qschannelbackend.dll, qcertonlybackend.dll
+    Resources\*  (the panorama backgrounds)
 
 Start: the green button in Qt Creator (Ctrl+R) or a double click on
 Release64\release\MicronSDR.exe.
 
-The *.o, moc_*.cpp, qrc_*.cpp files in the same folder are
+The *.o, moc_*.cpp, qrc_*.cpp, ui_*.h files in Release64 are
 intermediate build files. To move the program to another computer
-they need not be copied: only the files listed above, with the same
-folders.
+copy only Release64\release without them: the files listed above,
+with the same folders.
 
-The settings of the program are kept when moving to 64 bit (they are
-shared by the 32- and the 64-bit version).
+The settings of the program live in %USERPROFILE%\MicronSDR. A file
+Config_1.cfg put next to MicronSDR.exe is offered at the start as the
+default settings (Yes loads it, No keeps the settings of the
+computer).
 
 
 ---------------------------------------------------------------------
 6. COMMON PROBLEMS
 ---------------------------------------------------------------------
 
+"Cannot find file 'images/font/Times_New_Roman.ttf'"
+    Section 2.
+
 "This application failed to start because no Qt platform plugin
 could be initialized"
     There is no platforms\qwindows.dll next to the exe, or the folder
-    has another name (it must be exactly "platforms", lower case), or
-    the system has the variable QT_PLUGIN_PATH /
-    QT_QPA_PLATFORM_PLUGIN_PATH of another program (Control Panel ->
-    System -> Advanced system settings -> Environment Variables:
-    delete them).
+    has another name (exactly "platforms", lower case), or the system
+    has the variable QT_PLUGIN_PATH / QT_QPA_PLATFORM_PLUGIN_PATH of
+    another program (Settings -> System -> About -> Advanced system
+    settings -> Environment Variables: delete them).
 
 "libgcc_s_seh-1.dll was not found" (or libstdc++-6.dll,
-libwinpthread-1.dll)
-    The build did not use the 64-bit kit, or the copy step did not
-    run. Do Build -> Run qmake, then Build -> Rebuild Project.
+libwinpthread-1.dll, Qt6Core.dll)
+    The copy step did not run, or another kit was used. Build -> Run
+    qmake, then Build -> Rebuild Project.
 
 The exe does not appear in Release64\release
-    Check 3.5 and 3.9: with Debug selected the exe is in
-    Release64\debug.
+    Check 3.3 and 3.5: with Debug selected the exe is in
+    Release64\debug (and needs the debug DLLs, Qt6Cored.dll ...).
 
-The program starts, but there is no audio / DSP
-    Check that DttSP*.dll and libfftw3f-3.dll (64-bit, from win64) are
-    next to the exe. The 32-bit DLLs of the old Release folder must
-    not be put there.
+The program starts but says the transceiver is not found
+    The FTDI driver (1.2): Device Manager must show the Micron-TRX
+    (SDR-Micron) when it is connected and switched on.
+
+The program starts but there is no DSP / no audio
+    The DLLs of win64 must be next to the exe: they are copied at
+    build time from <PROJECT>\win64 - check that the clone has them
+    (Git LFS is not used, they are ordinary files).
 
 Empty panorama background
-    There is no imageformats\qjpeg.dll next to the exe.
+    There is no imageformats\qjpeg.dll next to the exe, or no
+    Resources folder.
+
+No remote connection to micronsdr.com (wss://), the local network works
+    The build was without mbedTLS (1.3).
 
 
 ---------------------------------------------------------------------
-7. REBUILDING DttSP (usually not needed)
+7. REBUILDING THE LIBRARIES (usually not needed)
 ---------------------------------------------------------------------
 
-The ready DttSP*.dll are already in win64. A rebuild is needed only
-when the DSP sources in <PROJECT>\DttSP_src change.
+The ready DLLs are in <PROJECT>\win64. A rebuild is needed only when
+their sources change. Each folder has its own README:
 
-    Double click <PROJECT>\DttSP_src\build_dttsp_win64.bat
-    (libfftw3f-3.dll and fftw3.h must be in win64). The script builds
-    DttSP.dll with the compiler C:\Qt\Tools\mingw810_64 and puts
-    DttSP.dll, DttSP2.dll, DttSP3.dll into win64. At the end it must
-    say "OK: ...". Then in Qt Creator: Build -> Rebuild Project.
+    WDSP_src\    libwdsp.dll, libwdsp_avx2.dll (WDSP, NR0V):
+                 double click build_wdsp_win64.bat. It uses the MinGW of
+                 Qt: by default C:\Qt\Tools\mingw810_64\bin - with
+                 another MinGW set the variable MINGW to its bin folder
+                 first (for example in a cmd window:
+                     set MINGW=C:\Qt\Tools\mingw1310_64\bin
+                     build_wdsp_win64.bat ).
+                 At the end: "OK: ..\win64\libwdsp.dll, ...".
+    FT_src\      libftx.dll (FT8 / FT4 / WSPR of WSJT-X): MSYS2 MINGW64,
+                 build.sh (FT_src\README.txt).
+    JS8_src\     libjs8.dll (JS8Call): MSYS2 MINGW64, build.sh
+                 (JS8_src\README.txt).
+    FreeDV_src\  libfdv.dll, libcodec2.dll (FreeDV / RADE): build_win.sh
+                 (FreeDV_src\README.txt).
 
-
----------------------------------------------------------------------
-8. WHAT WAS CHANGED FOR 64 BIT (for reference)
----------------------------------------------------------------------
-
-- MicronSDR.pro: a branch for 64 bit (QT_ARCH = x86_64): PortAudio and
-  DttSP from win64, automatic copying of the DLLs and the Qt plugins.
-  The 32-bit branch is unchanged.
-- AudioThread.cpp, Vac.cpp, RingResampler.cpp, micronsdr.cpp
-  (audioCallBack4): the PortAudio buffers are read as an array of
-  float* pointers, not int (a pointer is 8 bytes in 64 bit).
-- AudioThread::setFrameSize(): the initial output buffer is zeroed
-  entirely (before, only the first sample was zeroed).
-- DttSP: the 32-bit DLL of 2011 replaced by a 64-bit one built from
-  the libDttSP sources (the DttSP port of OpenExpertSDR, github
-  wd8rde/libDttSP); the sources with the Windows changes are in
-  DttSP_src. The built-in CW keyer of DttSP is not built (Micron-TRX
-  keys CW itself).
-- PortAudio v19.7.0 x64 (MME, DirectSound, WASAPI, WDM-KS).
+Put the new DLL into <PROJECT>\win64, then in Qt Creator:
+Build -> Run qmake, Build -> Rebuild Project.
