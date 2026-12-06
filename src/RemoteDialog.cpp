@@ -113,7 +113,9 @@ RemoteDialog::RemoteDialog(QWidget *parent) : QDialog(parent)
     QTimer::singleShot(0, this, &RemoteDialog::probe);
     relayWatch = new QFutureWatcher<RelayReply>(this);
     connect(relayWatch, &QFutureWatcher<RelayReply>::finished, this, [this]() { relayAnswer(relayWatch->result()); });
-    relayHost = remoteIni()->value("relay").toString();
+    // the relay whose stations are listed: the one used last, micronsdr.com by default (v404: a new
+    // computer listed only the servers of the local network until micronsdr.com was entered by hand)
+    relayHost = remoteIni()->value("relay", QStringLiteral("micronsdr.com")).toString();
     if(!relayHost.isEmpty())
         fetchRelay(relayHost, false);
 }

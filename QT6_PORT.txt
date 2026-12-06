@@ -942,6 +942,9 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   stays after it. The Config_1.cfg of the release: the settings of the author without the personal
   ones (call sign, locator, cluster login, antenna, CW macros, memories, sound devices, paths,
   window positions, the frequency calibration 1.0). Before it: design_backup/v403.
+  v404, the release: the remote list (Start -> remote) asks micronsdr.com for its stations by
+  default, as when it was entered once: a new computer listed only the servers of the local
+  network. RemoteDialog.cpp; Remote.ini "relay" still wins.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
