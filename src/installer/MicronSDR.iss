@@ -20,6 +20,10 @@
 ; author's own) are left out. Config_1.cfg of the installer is the one of
 ; this folder (the release settings without the personal ones).
 ;
+; The drivers folder of DEPLOY_DIR (the FTDI setup CDM*.exe): installed with
+; the program; when Windows has no FTDI driver the task "Install the USB
+; driver" is offered and runs it.
+;
 ; Optional: /DVC_RUNTIME_DIR="<folder with vcruntime140*.dll, msvcp140*.dll>"
 ; puts the Microsoft Visual C++ runtime next to the program (onnxruntime.dll
 ; and deepfilter.dll need it: DeepCW, DeepRTTY, DFNNR), so a computer without
@@ -34,6 +38,14 @@
 #define APP_NAME "MicronSDR"
 #define APP_EXE "MicronSDR.exe"
 #define APP_ID "{3C8E1B52-7A4D-4F0E-9B61-5D2A9C4E7F13}"
+; the USB driver of FTDI (D2XX) in the program's drivers folder (win64\drivers of the
+; sources, copied there by the build): its setup executable, run by the installer
+#define FTDI_SETUP ""
+#define FtdiFind FindFirst(AddBackslash(DEPLOY_DIR) + "drivers\CDM*.exe", 0)
+#if FtdiFind
+  #define FTDI_SETUP FindGetFileName(FtdiFind)
+  #expr FindClose(FtdiFind)
+#endif
 ; the licence: next to the sources (the working folder) or in the root of the
 ; repository (sources in src\)
 #if FileExists(AddBackslash(SourcePath) + "..\LICENSE")
@@ -93,7 +105,7 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-WelcomeLabel2=This will install [name/ver] on your computer.%n%nMicronSDR is the control program of the Micron-TRX transceiver and the SDR-Micron receiver, on USB or remotely through micron-server.%n%nThe radio on USB needs the FTDI driver (CDM) installed. It is recommended that you close all other applications before continuing.
+WelcomeLabel2=This will install [name/ver] on your computer.%n%nMicronSDR is the control program of the Micron-TRX transceiver and the SDR-Micron receiver, on USB or remotely through micron-server.%n%nThe radio on USB needs the USB driver of FTDI (D2XX): when Windows has none, Setup offers to install it. It is recommended that you close all other applications before continuing.
 FinishedLabel=It's time to get on the air.%n%nSetup has finished installing [name] on your computer. The application may be launched by selecting the installed shortcuts.%n%nYour settings are kept in the MicronSDR folder of your user profile.
 FinishedLabelNoIcons=It's time to get on the air.%n%nSetup has finished installing [name] on your computer.%n%nYour settings are kept in the MicronSDR folder of your user profile.
 
@@ -103,6 +115,10 @@ Name: "{app}"; Permissions: users-modify; Check: IsAdminInstallMode
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+#if FTDI_SETUP != ""
+; offered (and ticked) only when Windows has no FTDI D2XX driver (ftd2xx.dll)
+Name: "ftdidriver"; Description: "Install the USB driver of Micron-TRX / SDR-Micron (FTDI D2XX)"; GroupDescription: "USB driver:"; Check: FtdiDriverMissing
+#endif
 
 [InstallDelete]
 ; Installing again replaces the previous version: its program files go first,
@@ -143,6 +159,10 @@ Name: "{autodesktop}\{#APP_NAME}"; Filename: "{app}\{#APP_EXE}"; Tasks: desktopi
 ; discovery of micron-server and the remote streams are UDP on every network,
 ; the TCP server (TCI) on domain and private networks only.
 Filename: "{cmd}"; Parameters: "{code:FirewallParams}"; WorkingDir: "{sys}"; Verb: "runas"; StatusMsg: "Configuring Windows Firewall..."; Flags: shellexec runhidden waituntilterminated
+#if FTDI_SETUP != ""
+; the setup of FTDI as it is (it asks for the administrator itself)
+Filename: "{app}\drivers\{#FTDI_SETUP}"; WorkingDir: "{app}\drivers"; StatusMsg: "Installing the USB driver (FTDI D2XX)..."; Tasks: ftdidriver; Verb: "runas"; Flags: shellexec waituntilterminated
+#endif
 Filename: "{app}\{#APP_EXE}"; Description: "Launch {#APP_NAME}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
@@ -172,6 +192,12 @@ begin
   App := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
   Result := (Prev <> '') and (CompareText(Prev, App) = 0)
             and FileExists(AddBackslash(App) + '{#APP_EXE}');
+end;
+
+// No FTDI D2XX driver in Windows: its ftd2xx.dll (System32, 64-bit) is missing
+function FtdiDriverMissing(): Boolean;
+begin
+  Result := not FileExists(ExpandConstant('{sys}\ftd2xx.dll'));
 end;
 
 // The elevated firewall step, as one cmd.exe command line: delete the

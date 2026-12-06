@@ -401,6 +401,14 @@ win32:contains(QT_ARCH, x86_64) {
         $$PWD/win64/DeepFilterNet_LICENSE-APACHE.txt $$PWD/win64/DeepFilterNet_LICENSE-MIT.txt)
     win64model.path = $$DLL_OUT
 
+    # v404: the USB driver of the device (FTDI D2XX, its setup executable CDM*.exe and its licence),
+    # win64/drivers/ -> drivers/ next to the program: the program offers it at the start when the
+    # driver is missing (DriverSetup.cpp), the installer runs it (installer/MicronSDR.iss).
+    # The Microsoft Visual C++ runtime (vcruntime140*.dll, msvcp140*.dll of Visual Studio's redist
+    # folder, for onnxruntime.dll and deepfilter.dll) is copied with the win64 DLLs above.
+    win64drivers.files = $$files($$PWD/win64/drivers/*)
+    win64drivers.path = $$DLL_OUT/drivers
+
     QTV = Qt$${QT_MAJOR_VERSION}
     qtdlls.files = $$existingFiles( \
         $$QT_BIN_DIR/$${QTV}Core$${QTD}.dll \
@@ -437,6 +445,9 @@ win32:contains(QT_ARCH, x86_64) {
 
     COPIES += win64dlls win64dat win64model qtdlls qtplatforms qtimageformats qtstyles qticonengines
     !isEmpty(qttls.files): COPIES += qttls
+    !isEmpty(win64drivers.files): COPIES += win64drivers
+    !exists($$PWD/win64/vcruntime140.dll): message("no VC++ runtime in win64 (vcruntime140*.dll, msvcp140*.dll): DeepCW, DeepRTTY and DFNNR need the VC++ Redistributable on the computer")
+    isEmpty(win64drivers.files): message("no USB driver in win64/drivers (CDM*.exe of FTDI): the program can only point to the FTDI page")
     message("64-bit build: run-time files go to $$DLL_OUT")
 }
 

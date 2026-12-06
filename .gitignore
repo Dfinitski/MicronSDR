@@ -22,6 +22,7 @@ src/FT_src/build/
 src/JS8_src/build/
 *.mod
 *.exe
+!src/win64/drivers/*.exe
 build.log
 
 # Microsoft's font: not redistributable, copied locally (README.md)

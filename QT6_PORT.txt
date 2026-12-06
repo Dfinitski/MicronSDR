@@ -948,6 +948,12 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   v404, the release: the Windows installer (Inno Setup), installer\: MicronSDR.iss after the
   installer of AetherSDR for OpenHPSDR (licence, user agreement, folder, Start menu / desktop,
   Windows Firewall rules, uninstall), the MicronSDR logo in the wizard, build-installer.cmd.
+  v404, the release: the USB driver and the VC++ runtime go with the program. win64\drivers\
+  (the FTDI D2XX setup CDM*.exe) is copied to drivers\ next to MicronSDR.exe (MicronSDR.pro), where
+  the start already looks for it (v326, DriverSetup.cpp); the installer offers the task "Install the
+  USB driver" when Windows has no ftd2xx.dll and runs it. vcruntime140*.dll / msvcp140*.dll in win64
+  (copied with the other DLLs, as AetherSDR ships them): DeepCW, DeepRTTY and DFNNR without the VC++
+  Redistributable. qmake says when either is missing.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

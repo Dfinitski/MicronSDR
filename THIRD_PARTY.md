@@ -28,9 +28,12 @@ following parts; their own license files are kept in their folders.
 | cty.dat (country list) | `src/win64/cty.dat` | Jim Reisert, AD1C (country-files.com) | free to use |
 | DS-Digital font (frequency digits) | `src/images/font/DS-DIGI.TTF` | Dusit Supasawat | freeware, as distributed by its author |
 | Qt 6 | not in the repository | The Qt Company and contributors | LGPL-3.0 |
+| Microsoft Visual C++ runtime (vcruntime140*.dll, msvcp140*.dll) | `src/win64/` | Microsoft | the Visual Studio redistributable files, shipped with the program as Microsoft allows |
+| FTDI D2XX driver setup (CDM*.exe) | `src/win64/drivers/` | Future Technology Devices International | FTDI driver licence (in the setup), redistributable with FTDI-based products |
 
 Not in the repository (see [README.md](README.md)):
 
 - **Times New Roman** (`src/images/font/Times_New_Roman.ttf`): Microsoft's font, may not be
   redistributed; copy it from `C:\Windows\Fonts\times.ttf` before building.
-- **FTDI D2XX** (`ftd2xx.dll`): proprietary, installed with the FTDI driver, loaded at run time.
+- **FTDI D2XX** (`ftd2xx.dll`): proprietary, installed with the FTDI driver (its setup in
+  `src/win64/drivers/`), loaded at run time.

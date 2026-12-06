@@ -933,6 +933,12 @@ High DPI
   v404, релиз: установщик для Windows (Inno Setup), installer\: MicronSDR.iss по образцу
   установщика AetherSDR for OpenHPSDR (лицензия, соглашение, папка, меню Пуск / рабочий стол,
   правила Windows Firewall, удаление), логотип MicronSDR в окнах, build-installer.cmd.
+  v404, релиз: драйвер USB и библиотеки VC++ идут с программой. win64\drivers\ (установщик FTDI
+  D2XX CDM*.exe) копируется в drivers\ рядом с MicronSDR.exe (MicronSDR.pro), где его уже ищет
+  старт (v326, DriverSetup.cpp); установщик предлагает задачу "Install the USB driver", когда в
+  Windows нет ftd2xx.dll, и запускает его. vcruntime140*.dll / msvcp140*.dll в win64 (копируются с
+  остальными DLL, как в AetherSDR): DeepCW, DeepRTTY и DFNNR без VC++ Redistributable. qmake
+  сообщает, если чего-то нет.
   Часть 3: сделана (v286, v287).
 
 Проверить (то, чего не видит компилятор)

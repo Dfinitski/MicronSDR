@@ -1,10 +1,11 @@
 MicronSDR - the run-time files of the 64-bit build (Windows x64)
 ================================================================
 Russian version: README_win64_ru.txt
-Version of this file: 05.12.2026 (MicronSDR v401).
+Version of this file: 05.12.2026 (MicronSDR v404).
 
 Everything here is copied next to MicronSDR.exe when the program is
-built (MicronSDR.pro: all *.dll, *.dat, the models and their licenses);
+built (MicronSDR.pro: all *.dll, *.dat, the models and their licenses,
+the drivers folder);
 no windeployqt, nothing to copy by hand. How to build:
 BUILD_WIN64.txt (in the root of the
 repository; next to MicronSDR.pro in a copy without the src folder).
@@ -55,14 +56,26 @@ Neural networks (loaded at run time; without them only that function is off)
   DeepFilterNet_LICENSE.txt, DeepFilterNet_LICENSE-APACHE.txt, DeepFilterNet_LICENSE-MIT.txt
                        the licenses of libDF and the model, unchanged.
 
+The Microsoft Visual C++ runtime (for onnxruntime.dll and deepfilter.dll)
+  vcruntime140.dll,
+  vcruntime140_1.dll,
+  msvcp140.dll,
+  msvcp140_1.dll       the Visual C++ 2015-2022 runtime x64, next to the program (as AetherSDR
+                       ships it), so the computer needs no VC++ Redistributable. From the
+                       redist folder of Visual Studio 2022 (Build Tools are enough):
+                       VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT\ - the files
+                       Microsoft allows to ship with a program.
+
+drivers\ - the USB driver of the radio (copied to drivers\ next to the program)
+  CDM*.exe             the D2XX driver setup of FTDI for Windows (ftdichip.com, Drivers ->
+                       D2XX, "setup executable"), as FTDI distributes it. The program offers
+                       to run it when it finds no driver at the start (DriverSetup.cpp); the
+                       installer offers it when Windows has no ftd2xx.dll.
+
 What the computer needs (not in this folder)
 --------------------------------------------
-- The FTDI driver (CDM) of Micron-TRX: the program takes the 64-bit ftd2xx.dll from
-  C:\Windows\System32, installed by the driver. Do not put an ftd2xx.dll next to the program.
-- The Microsoft Visual C++ 2015-2022 Redistributable (x64), "vc_redist.x64.exe" from
-  microsoft.com: onnxruntime.dll and deepfilter.dll need it (VCRUNTIME140.dll, MSVCP140.dll).
-  Most computers have it already. Without it DeepCW, DeepRTTY and DFNNR are off (greyed out,
-  the log says why); everything else works.
+- Nothing else. The FTDI driver installs the 64-bit ftd2xx.dll into C:\Windows\System32;
+  the program takes it from there. Do not put an ftd2xx.dll next to the program.
 
 
 Without a file
@@ -78,6 +91,11 @@ Without a file
                                 are not affected.
   libopus.dll                   no remote mode.
   cty.dat                       the FT window shows no countries.
+  vcruntime140*.dll, msvcp140*.dll
+                                DeepCW, DeepRTTY and DFNNR need the VC++ Redistributable on the
+                                computer (most have it); without it they are greyed out.
+  drivers\CDM*.exe              a computer without the FTDI driver gets only the link to the
+                                FTDI page.
 
 
 Rebuilding (usually not needed)
