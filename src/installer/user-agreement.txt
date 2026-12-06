@@ -1,0 +1,59 @@
+MicronSDR -- USER AGREEMENT
+
+Please read this agreement carefully. By installing or using the software you
+accept it. If you do not accept it, do not install or use the software.
+
+1. What this software is
+
+   MicronSDR (the "Software") is the control program of the Micron-TRX
+   transceiver and the SDR-Micron receiver by N7DDC. It is a modified version
+   of ExpertSDR A2.1 (C) 2012 Expert Electronics, through its open port
+   OpenExpertSDR. It is not made, endorsed or supported by Expert Electronics.
+   Product names are the property of their owners and are used only to
+   describe compatibility.
+
+2. Licence
+
+   The Software is free software, distributed under the GNU General Public
+   License version 3 or later (shown on the previous page), and includes
+   third-party components under their own licences (THIRD_PARTY.txt in the
+   installation folder). Nothing in this agreement limits the rights the GPL
+   gives you. The source code: https://github.com/Dfinitski/MicronSDR
+
+3. No warranty
+
+   The Software is provided "AS IS", WITHOUT WARRANTY OF ANY KIND, express or
+   implied, including the warranties of merchantability, fitness for a
+   particular purpose and non-infringement. The entire risk as to its quality
+   and performance is with you.
+
+4. Transmitting
+
+   The Software controls a radio transmitter, on the desk or remotely through
+   micron-server: it can key it, set its output power and select its filters.
+   You alone are responsible for every transmission made with it -- for
+   holding the licence it requires, for the frequencies, power, modes and
+   emissions you use, and for complying with the regulations that apply where
+   you operate. Check the transmitter's output, filters and antenna before
+   transmitting, and do not leave a transmitting station unattended.
+
+5. Equipment
+
+   A wrong setting or a fault in the Software can damage a radio, an
+   amplifier, an antenna system or other equipment connected to it. You use
+   the Software with your equipment at your own risk.
+
+6. Limitation of liability
+
+   To the extent permitted by law, in no event shall the authors, the
+   maintainers or the copyright holders be liable for any claim, damages or
+   other liability -- including damage to equipment, loss of data, or
+   interference caused by a transmission -- arising from, out of or in
+   connection with the Software or its use.
+
+7. Your settings
+
+   The Software keeps its settings in your user profile
+   (%USERPROFILE%\MicronSDR). Installing a newer version or uninstalling the
+   Software does not remove them. On a computer without them, the first start
+   takes the settings of Config_1.cfg in the installation folder.

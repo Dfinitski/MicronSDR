@@ -33,6 +33,8 @@ command_memory.txt
 PageHeap_*.reg
 opus_data-*.tar.gz
 Config_*.cfg
+!src/installer/Config_1.cfg
+release_v*/
 Options.ini
 calibration.txt
 *.log
