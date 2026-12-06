@@ -917,6 +917,13 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   panorama under the filter, so after a notch of the wheel at the speed /2 (half a Step) the
   panorama jumped a half step a second later. v400 (the wheel by whole notches, on the object it
   started on) taken back: it was not the cause. Before it: design_backup/v400.
+  v402: the remote mode: the waterfall time scale (and its speed) jumped to impossible values now
+  and then. The panorama measured the frame period from the arrival times, and the frames of the
+  server come over the network in bursts: three odd intervals in a row set the period to one of
+  them. Now the period is the server's, from its frame header (15 frames a second; a slower
+  device: its period, halved by the interpolated frame between) - MicronTrx::remoteFramePeriodMs,
+  Panarama::setRemotePacing(on, periodMs); measured as before on USB and until the first remote
+  frame. Before it: design_backup/v401.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

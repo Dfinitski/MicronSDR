@@ -280,6 +280,9 @@ public:
     // in pixels; the server sends this window (and a margin), one point per pixel (protocol 3.0).
     // The GUI thread, every timer tick: only changes go out.
     void setRemoteView(double centerHz, double spanHz, int pixels);
+    // v402: the period of the band scope frames the remote mode gives the panorama, ms (the server's
+    // period, half of it when an interpolated frame goes between); 0 before the first frame
+    int remoteFramePeriodMs() const { return remoteOn.load() ? remoteShownMs.load() : 0; }
 
 signals:
     void rx1Captured();                 // the WB window: an RX1 capture is ready (reader thread)
@@ -317,6 +320,7 @@ private:
     std::atomic<float> remoteCalDb{0.0f};
     std::atomic<int> remoteScopeMs{50};
     std::atomic<int> remoteQuality{0};
+    std::atomic<int> remoteShownMs{0};  // v402: remoteFramePeriodMs
     QString remoteViewSent;             // the last micron_scope_view (the GUI thread)
     qint64 remoteViewAt = 0;
     Bs0Frame remotePrev;                // the last frame of the server (the link thread): the frame

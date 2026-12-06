@@ -146,6 +146,7 @@ class SdrPlugin : public QWidget
 		void clearRemote() { pTrx->clearRemote(); }
 		bool remoteWanted() const { return pTrx->remoteWanted(); }
 		bool isRemote() const { return pTrx->isRemote(); }
+		int remoteFramePeriodMs() const { return pTrx->remoteFramePeriodMs(); }	// v402
 		QString remoteStatus() const { return pTrx->remoteStatus(); }
 		bool remoteTxAllowed() const { return pTrx->remoteTxAllowed(); }
 		int remoteAccess() const { return pTrx->remoteAccess(); }	// 0 control RX, 1 RX + TX, 2 watching

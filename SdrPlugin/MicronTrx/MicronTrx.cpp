@@ -3239,6 +3239,7 @@ bool MicronTrx::openRemote(QString *info)
     rx0Ring.reset();
     rx1Ring.reset();
     adcClip = false;
+    remoteShownMs = 0;
     devPtt = false;
     remoteDevOk = true;
     resetResampler();
@@ -3556,6 +3557,8 @@ void MicronTrx::remoteScope(const RemoteLink::Scope &sc)
     cur.half = false;
     const qint64 now = monoMs();
     const qint64 half = qMax(20, (sc.periodMs > 0 ? sc.periodMs : 100) / 2);
+    // v402: the period the panorama shows them at (its waterfall speed and time scale)
+    remoteShownMs = (sc.periodMs > 0 && sc.periodMs <= 70) ? sc.periodMs : (int)half;
     QMutexLocker lock(&bs0Mutex);
     auto push = [&](Bs0Frame &f, qint64 due) {
         f.no = ++bs0FrameNo;

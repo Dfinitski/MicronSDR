@@ -4221,7 +4221,15 @@ void Panarama::SetDeviceFrame(const float *db, double centerHz, double spanHz, i
 		arrivalMs = now;
 
 	// measured period and jitter (gaps = skipped frames are not counted)
-	if(paceLastArr > 0)
+	// v402: the remote mode - the period is the server's (its frame header), not measured: the
+	// frames come over the network in bursts, and three odd intervals in a row set paceP to one
+	// of them - the waterfall speed and its time scale jumped to impossible values
+	if(remotePacing && remoteFrameMs > 0)
+	{
+		paceP = remoteFrameMs;
+		paceOdd = 0;
+	}
+	else if(paceLastArr > 0)
 	{
 		double iv = (double)(arrivalMs - paceLastArr);
 		if(iv > 0.6*paceP && iv < 1.6*paceP)
@@ -4272,7 +4280,12 @@ void Panarama::SetDeviceFrame(const float *db, double centerHz, double spanHz, i
 	pf.playMs = play;
 	devQueue.push_back(std::move(pf));
 
-	if(spectrumFramePeriod > 0 && fabs(paceP - spectrumFramePeriod) >= 3.0)
+	if(remotePacing && remoteFrameMs > 0)
+	{
+		if(spectrumFramePeriod != remoteFrameMs)
+			setSpectrumFramePeriod(remoteFrameMs);	// v402: exact, the time scale steady
+	}
+	else if(spectrumFramePeriod > 0 && fabs(paceP - spectrumFramePeriod) >= 3.0)
 		setSpectrumFramePeriod(qRound(paceP));	// smoothing time constants follow the real rate
 	// shown on the next panorama tick (releaseDeviceFrames), never two frames per redraw
 }

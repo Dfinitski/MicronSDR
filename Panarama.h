@@ -302,6 +302,7 @@ class Panarama : public RglWidget
     double curFramePlayMs;          // show time of the frame applied last
     // the remote mode (setRemotePacing): the frames released on an even clock from a small buffer
     bool   remotePacing, rpStarted;
+    int    remoteFrameMs = 0;           // v402: the known period of the remote frames (0: measured)
     double rpAcc;
     qint64 rpLast;
     double wfLineMs;                // show time of the frame of the newest waterfall line
@@ -816,7 +817,14 @@ public slots:
     void setFramePacing(int nominalMs);
     // the remote mode: the frames shown on an even clock from a buffer of about one frame
     // (releaseDeviceFrames), not by their arrival
-    void setRemotePacing(bool on) { if(on != remotePacing) { remotePacing = on; rpStarted = false; } }
+    // v402: periodMs - the period of the frames the remote mode shows (MicronTrx::remoteFramePeriodMs:
+    // the server's 15 frames a second, or half the period of a slower one with its interpolated
+    // frame between); 0: not known yet (measured as on USB)
+    void setRemotePacing(bool on, int periodMs = 0)
+    {
+        if(on != remotePacing) { remotePacing = on; rpStarted = false; }
+        remoteFrameMs = on ? periodMs : 0;
+    }
     // Waterfall line period, ms (Speed Slow / Normal = 100 / 50; 0 = one line per frame).
     // The device always sends its fastest frames (all go into the spectrum smoothing); a line
     // is the power mean of the frames of its period.

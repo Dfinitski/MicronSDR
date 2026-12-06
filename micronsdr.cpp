@@ -10841,7 +10841,8 @@ void MicronSDR::timerEvent(QTimerEvent *e)
     // the SR step: 20 ms; the remote mode has 66.7 ms frames averaged by the server (17 ms more
     // than a line of the local mode, 50 ms): that averaging off the time constant
     pGraph->pGl->setAveragingStep(20, pSdrCtrl->isRemote() ? 17 : 0);
-    pGraph->pGl->setRemotePacing(pSdrCtrl->isRemote());
+    // v402: with the period of the remote frames (the server's), not the measured one
+    pGraph->pGl->setRemotePacing(pSdrCtrl->isRemote(), pSdrCtrl->remoteFramePeriodMs());
 
     // The band scope (BS0) follows the window shown on the panorama (zoom, pan, retune)
     pSdrCtrl->setPanoramaView(pGraph->pGl->viewCenterHz(), pGraph->pGl->viewSpanHz(),
