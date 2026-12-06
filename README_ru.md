@@ -153,4 +153,4 @@ MicronSDR — свободная программа под лицензией **
 Нет - оставить настройки компьютера). Options -> Save As / Load сохраняют и загружают такие файлы.
 
 Релизы (готовая программа, сборка не нужна): https://github.com/Dfinitski/MicronSDR/releases -
-см. [RELEASE_NOTES_ru.md](RELEASE_NOTES_ru.md).
+см. [docs/RELEASE_NOTES_ru.md](docs/RELEASE_NOTES_ru.md).

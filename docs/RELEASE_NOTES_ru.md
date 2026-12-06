@@ -1,7 +1,7 @@
 # MicronSDR v404 - релиз
 
 05.12.2026. Программа управления трансивером **Micron-TRX** и приемником **SDR-Micron**
-(N7DDC) для Windows x64. English version: RELEASE_NOTES.md.
+(N7DDC) для Windows x64. English version: [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Что нужно компьютеру
 
