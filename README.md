@@ -155,4 +155,4 @@ settings in it. Later a new `Config_1.cfg` put next to the program is offered on
 No keeps the settings of the computer). Options -> Save As / Load save and load such files.
 
 Releases (the ready program, no build needed): https://github.com/Dfinitski/MicronSDR/releases -
-see [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
+see [docs/RELEASE_NOTES_v404.md](docs/RELEASE_NOTES_v404.md) (the notes of each release: docs/RELEASE_NOTES_vNNN.md).

@@ -1,7 +1,7 @@
 # MicronSDR v404 - release
 
 05.12.2026. The control program of the **Micron-TRX** transceiver and the **SDR-Micron**
-receiver (N7DDC) for Windows x64. Russian version: [RELEASE_NOTES_ru.md](RELEASE_NOTES_ru.md).
+receiver (N7DDC) for Windows x64. Russian version: [RELEASE_NOTES_v404_ru.md](RELEASE_NOTES_v404_ru.md).
 
 ## What the computer needs
 
