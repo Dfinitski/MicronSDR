@@ -944,7 +944,7 @@ High DPI
   (MTD WSJT-X 3.0, OpenMP), ftx_mtd.f90 (его драйвер: часть FT8 "lmultift8" из lib/decoder.f90 с
   умолчаниями mainwindow.cpp), ftx_decode_mtd / ftx_mtd_threads / ftx_set_data_dir; ALLCALL7.TXT
   (его база позывных) в win64, копируется рядом с программой (MicronSDR.pro). FtUnit: полное
-  декодирование FT8 через MTD, если он есть в libftx.dll и включено "Multithreaded decoder (FT8)"
+  декодирование FT8 через MTD, если он есть в libftx.dll и включено "MTD FT8"
   (окно FT -> настройки, по умолчанию включено; потоки: auto или 1 .. 12); раннее декодирование
   на 11,8 с остается стандартным. До этого: design_backup/v404.
   Часть 3: сделана (v286, v287).

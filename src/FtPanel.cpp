@@ -217,7 +217,7 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     g->addWidget(chbEarly, 5, 0);
     // v405: the multithreaded FT8 decoder of WSJT-X 3.0 (MTD, libftx.dll 1.30) and its threads
     QHBoxLayout *hm = new QHBoxLayout;
-    chbMtd = new QCheckBox("Multithreaded decoder (FT8)");
+    chbMtd = new QCheckBox("MTD FT8");
     chbMtd->setToolTip("As WSJT-X 3.0 \"Use multithreaded FT8 decoder\" (MTD): the full decode of the period\n"
                        "by the decoder of lib/ft8var, the band split between the threads; it also uses the\n"
                        "messages of the last periods and the callsign data base ALLCALL7.TXT against false\n"
