@@ -9,8 +9,8 @@ exec > >(tee build.log) 2>&1
 B=build
 FC=gfortran
 CC=gcc
-FFLAGS="-O2 -funroll-all-loops -fno-f2c -fno-second-underscore -fallow-argument-mismatch -Wno-conversion -Wno-c-binding-type -w"
-INC="-Ilib -Ilib/ft8 -Ilib/ft4 -Ilib/77bit -J$B/mod -I$B/mod"
+FFLAGS="-O2 -fopenmp -funroll-all-loops -fno-f2c -fno-second-underscore -fallow-argument-mismatch -Wno-conversion -Wno-c-binding-type -w"
+INC="-I. -Ilib -Ilib/ft8 -Ilib/ft4 -Ilib/77bit -Ilib/ft8var -J$B/mod -I$B/mod"
 
 fail() { echo; echo "*** FAILED: $1"; echo "*** send build.log"; exit 1; }
 
@@ -35,7 +35,6 @@ mkdir -p "$B/obj" "$B/mod" "$B/sim"
 SRC="\
     fftw3mod.f90 \
     packjt.f90 \
-    ft8var/packjt77var.f90 \
     77bit/packjt77.f90 \
     crc.f90 \
     timer_module.f90 \
@@ -85,7 +84,51 @@ SRC="\
     shell.f90 \
     smo121.f90 \
     stdcall.f90 \
-    wsprd/osdwspr.f90"
+    wsprd/osdwspr.f90 \
+    prog_args.f90 \
+    ft8var/ft8_mod1.f90 \
+    ft8var/agccft8.f90 \
+    ft8var/bpdecode174_91var.f90 \
+    ft8var/chkfalse8var.f90 \
+    ft8var/chkflscallvar.f90 \
+    ft8var/chkgridvar.f90 \
+    ft8var/chklong8.f90 \
+    ft8var/chkspecial8var.f90 \
+    ft8var/jt65_mod9.f90 \
+    ft8var/cwfilter.f90 \
+    ft8var/jt65_mod2var.f90 \
+    ft8var/datacor.f90 \
+    ft8var/encode174_91var.f90 \
+    ft8var/extract_callvar.f90 \
+    ft8var/fillhashvar.f90 \
+    ft8var/filtersfreevar.f90 \
+    ft8var/four2avar.f90 \
+    ft8var/ft4_mod1.f90 \
+    ft8var/ft8_decodevar.f90 \
+    ft8var/ft8_downsamplevar.f90 \
+    ft8var/ft8apsetvar.f90 \
+    ft8var/ft8bvar.f90 \
+    ft8var/ft8mf1var.f90 \
+    ft8var/ft8mfcqvar.f90 \
+    ft8var/ft8sd1var.f90 \
+    ft8var/ft8sdvar.f90 \
+    ft8var/ft8svar.f90 \
+    ft8var/gen_ft8wavevar.f90 \
+    ft8var/packjt77sdvar.f90 \
+    ft8var/genft8sdvar.f90 \
+    ft8var/genft8var.f90 \
+    ft8var/msgparservar.f90 \
+    ft8var/osd174_91var.f90 \
+    ft8var/partintft8.f90 \
+    ft8var/searchcallsvar.f90 \
+    ft8var/subtractft8var.f90 \
+    ft8var/sync8dvar.f90 \
+    ft8var/sync8var.f90 \
+    ft8var/tone8.f90 \
+    ft8var/tone8myc.f90 \
+    ft8var/tonesdvar.f90 \
+    ft8var/twkfreq1var.f90 \
+    ft8/chkcrc14a.f90"
 
 n=0
 for f in $SRC; do
@@ -94,6 +137,8 @@ for f in $SRC; do
     $FC $FFLAGS $INC -c "lib/$f" -o "$o" || fail "lib/$f"
     n=$((n+1))
 done
+echo "FC  ftx_mtd.f90"
+$FC $FFLAGS $INC -c ftx_mtd.f90 -o "$B/obj/ftx_mtd.o" || fail "ftx_mtd.f90"
 echo "FC  ftx_api.f90"
 $FC $FFLAGS $INC -c ftx_api.f90 -o "$B/obj/ftx_api.o" || fail "ftx_api.f90"
 for f in crc fftw_shim shmem_stub gran sgran wspr_api; do
@@ -108,16 +153,18 @@ for f in wsprd wsprd_utils wsprsim_utils fano jelinek nhash tab; do
 done
 echo "== $n Fortran files compiled"
 
-# the DLL: everything static inside (gfortran runtime, FFTW), only ftx_decode / ftx_version / wspr_decode /
-# ftx_encode / wspr_encode exported
+# the DLL: everything static inside (gfortran runtime, FFTW, 1.30: the OpenMP runtime libgomp of the
+# multithreaded FT8 decoder), only the functions of libftx.def exported
 echo "LD  libftx.dll"
 $FC -shared -o libftx.dll $B/obj/*.o libftx.def -Wl,--out-implib,$B/libftx.dll.a \
-    -static -lfftw3f || fail "libftx.dll"
+    -fopenmp -static -lfftw3f || fail "libftx.dll"
 strip libftx.dll
 
 # the test program (uses the DLL)
 echo "CC  test_ftx.exe"
-$CC -O2 -o test_ftx.exe test/test_ftx.c $B/libftx.dll.a || fail "test_ftx.exe"
+# 1.30: 64 MB of stack (the decoders built with OpenMP keep their arrays on the stack; set
+# OMP_STACKSIZE=16M too before "test_ftx mtd": the stack of the OpenMP threads)
+$CC -O2 -o test_ftx.exe test/test_ftx.c $B/libftx.dll.a -Wl,--stack,67108864 || fail "test_ftx.exe"
 echo "CC  wsprgen.exe"
 $CC -O2 -w -Ilib/wsprd -o wsprgen.exe test/wsprgen.c $B/obj/wsprd_wsprsim_utils.o $B/obj/wsprd_wsprd_utils.o \
     $B/obj/wsprd_nhash.o $B/obj/wsprd_fano.o $B/obj/wsprd_tab.o -static || fail "wsprgen.exe"
@@ -126,13 +173,13 @@ $CC -O2 -w -Ilib/wsprd -o wsprgen.exe test/wsprgen.c $B/obj/wsprd_wsprsim_utils.
 echo "FC  simulators"
 $FC $FFLAGS $INC -c lib/wavhdr.f90 -o $B/sim/wavhdr.o || fail "wavhdr.f90"
 $FC $FFLAGS $INC -c lib/ft8/watterson.f90 -o $B/sim/watterson.o || fail "watterson.f90"
-LIBOBJ=$(ls $B/obj/*.o | grep -v "ftx_api.o\|wsprd_\|wspr_api")
+LIBOBJ=$(ls $B/obj/*.o | grep -v "ftx_api.o\|ftx_mtd.o\|wsprd_\|wspr_api")
 for s in ft8/ft8sim ft4/ft4sim; do
     e=$(basename $s)
     $FC $FFLAGS $INC -c lib/$s.f90 -o $B/sim/$e.o || fail "$s.f90"
-    $FC -o $e.exe $B/sim/$e.o $B/sim/wavhdr.o $B/sim/watterson.o $LIBOBJ -static -lfftw3f || fail "$e.exe"
+    $FC -o $e.exe $B/sim/$e.o $B/sim/wavhdr.o $B/sim/watterson.o $LIBOBJ -fopenmp -static -lfftw3f -Wl,--stack,67108864 || fail "$e.exe"
 done
 
 echo
 echo "== OK: libftx.dll $(stat -c %s libftx.dll) bytes"
-ls -l libftx.dll test_ftx.exe wsprgen.exe ft8sim.exe ft4sim.exe
+ls -l libftx.dll ALLCALL7.TXT test_ftx.exe wsprgen.exe ft8sim.exe ft4sim.exe

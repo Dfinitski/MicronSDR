@@ -5,3 +5,6 @@ EXPORTS
     wspr_decode
     ftx_encode
     wspr_encode
+    ftx_decode_mtd
+    ftx_mtd_threads
+    ftx_set_data_dir

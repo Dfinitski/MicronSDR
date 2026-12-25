@@ -3,11 +3,15 @@
 !
 ! The decoders keep state between calls (Fortran SAVE: hash tables of callsigns, the a7
 ! table of FT8, FFT plans): call from ONE thread only.
+! 1.30: WSJT-X 3.0.2; ftx_decode_mtd - the multithreaded FT8 decoder (MTD, ftx_mtd.f90; its
+! threads are OpenMP threads inside the call); ftx_set_data_dir - where ALLCALL7.TXT is.
 module ftx_api
   use, intrinsic :: iso_c_binding
   use ft8_decode, only: ft8_decoder
   use ft4_decode, only: ft4_decoder
   use ft8_a7, only: jseq
+  use ftx_mtd, only: mtd_decode, mtd_threads
+  use prog_args, only: share_dir
   implicit none
   private
 
@@ -31,7 +35,7 @@ module ftx_api
   type(ft4_decoder), save :: dec4
   integer(c_short), save :: id2(180000)       ! 15 s at 12000 S/s (FT4: 72576 used)
 
-  public :: ftx_decode, ftx_version, ftx_encode
+  public :: ftx_decode, ftx_version, ftx_encode, ftx_decode_mtd, ftx_mtd_threads, ftx_set_data_dir
 
 contains
 
@@ -92,7 +96,7 @@ contains
 
   function ftx_version() bind(C, name='ftx_version') result(v)
     integer(c_int) :: v
-    v = 121
+    v = 130
   end function ftx_version
 
   ! mode 8 = FT8, 4 = FT4; audio: 12000 S/s, the T/R period from its start
@@ -206,5 +210,61 @@ contains
     end do
     msgsent(38) = c_null_char
   end function ftx_encode
+
+  ! 1.30: the folder of the data files of the decoders (ALLCALL7.TXT of the MTD), normally the
+  ! folder of the DLL; before the first ftx_decode_mtd. Default: the current folder.
+  subroutine ftx_set_data_dir(dir) bind(C, name='ftx_set_data_dir')
+    character(kind=c_char), dimension(*), intent(in) :: dir
+    call cstr(dir, len(share_dir), share_dir)
+  end subroutine ftx_set_data_dir
+
+  ! 1.30: the number of threads ftx_decode_mtd uses for nthreads (0 = auto)
+  function ftx_mtd_threads(nthreads) bind(C, name='ftx_mtd_threads') result(n)
+    integer(c_int), value :: nthreads
+    integer(c_int) :: n
+    n = mtd_threads(int(nthreads))
+  end function ftx_mtd_threads
+
+  ! 1.30: FT8, the multithreaded decoder of WSJT-X 3.0 (MTD) for the whole period: the audio
+  ! (12000 S/s from the period start, 15 s; the decoder takes 14.1 s, nzhsym 49, as WSJT-X),
+  ! the band nfa .. nfb, the RX and TX audio frequencies, a priori decoding, QSO progress,
+  ! hhmmss, the threads (0 = auto, 1 .. 12), the calls. Returns the number of decodes.
+  function ftx_decode_mtd(audio, nsamples, nfa, nfb, nfqso, nftx, ap, nqso, nutc, nthreads,  &
+       mycall, hiscall, hisgrid, cb, user) bind(C, name='ftx_decode_mtd') result(nd)
+    integer(c_int), value :: nsamples, nfa, nfb, nfqso, nftx, ap, nqso, nutc, nthreads
+    integer(c_short), dimension(*), intent(in) :: audio
+    character(kind=c_char), dimension(*), intent(in) :: mycall, hiscall, hisgrid
+    type(c_funptr), value :: cb
+    type(c_ptr), value :: user
+    integer(c_int) :: nd
+    character(len=12) :: my12, his12
+    character(len=6) :: hisgrid6
+    real, allocatable, save :: dd(:)
+    integer :: n, k
+
+    if(.not. allocated(dd)) allocate(dd(180000))
+    g_cb = cb
+    g_user = user
+    g_count = 0
+    call cstr(mycall, 12, my12)
+    call cstr(hiscall, 12, his12)
+    call cstr(hisgrid, 6, hisgrid6)
+    dd = 0.
+    n = max(0, min(int(nsamples), 180000))
+    do k = 1, n
+       dd(k) = audio(k)
+    end do
+    nd = mtd_decode(dd, int(nfa), int(nfb), int(nfqso), int(nftx), max(0, min(5, int(nqso))),  &
+         int(nutc), int(nthreads), ap /= 0 .and. my12 /= ' ', my12, his12, hisgrid6, emitmt)
+    nd = g_count
+    g_cb = c_null_funptr
+  end function ftx_decode_mtd
+
+  subroutine emitmt(snr, dt, freq, decoded, nap, qual)
+    integer, intent(in) :: snr, nap
+    real, intent(in) :: dt, freq, qual
+    character(len=37), intent(in) :: decoded
+    call emit(snr, dt, freq, decoded, nap, qual)
+  end subroutine emitmt
 
 end module ftx_api

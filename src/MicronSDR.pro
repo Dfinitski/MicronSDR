@@ -398,7 +398,10 @@ win32:contains(QT_ARCH, x86_64) {
     win64model.files = $$existingFiles($$PWD/win64/model.onnx $$PWD/win64/model.onnx.json \
         $$PWD/win64/deeprtty.onnx $$PWD/win64/deeprtty.onnx.json \
         $$PWD/win64/DeepFilterNet3_onnx.tar.gz $$PWD/win64/DeepFilterNet_LICENSE.txt \
-        $$PWD/win64/DeepFilterNet_LICENSE-APACHE.txt $$PWD/win64/DeepFilterNet_LICENSE-MIT.txt)
+        $$PWD/win64/DeepFilterNet_LICENSE-APACHE.txt $$PWD/win64/DeepFilterNet_LICENSE-MIT.txt \
+        $$PWD/win64/ALLCALL7.TXT)
+    # v405: ALLCALL7.TXT - the callsign data base of the multithreaded FT8 decoder (libftx.dll 1.30,
+    # WSJT-X 3.0: lib/ft8var), read next to the program
     win64model.path = $$DLL_OUT
 
     # v404: the USB driver of the device (FTDI D2XX, its setup executable CDM*.exe and its licence),

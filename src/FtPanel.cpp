@@ -214,7 +214,25 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     chbEarly->setToolTip("As WSJT-X: a first decode at 11.8 s of the period - most of the stations are shown\n"
                          "about 2 s before the period ends; the full decode at 14.4 s adds the weak ones.\n"
                          "With Decoding Normal or Deep.");
-    g->addWidget(chbEarly, 5, 0, 1, 2);
+    g->addWidget(chbEarly, 5, 0);
+    // v405: the multithreaded FT8 decoder of WSJT-X 3.0 (MTD, libftx.dll 1.30) and its threads
+    QHBoxLayout *hm = new QHBoxLayout;
+    chbMtd = new QCheckBox("Multithreaded decoder (FT8)");
+    chbMtd->setToolTip("As WSJT-X 3.0 \"Use multithreaded FT8 decoder\" (MTD): the full decode of the period\n"
+                       "by the decoder of lib/ft8var, the band split between the threads; it also uses the\n"
+                       "messages of the last periods and the callsign data base ALLCALL7.TXT against false\n"
+                       "decodes. Off: the standard decoder (as before). The early decode is the standard one.");
+    sbMtdThr = new QSpinBox;
+    sbMtdThr->setRange(0, 12);
+    sbMtdThr->setSpecialValueText("auto");
+    sbMtdThr->setSuffix(" thr.");
+    sbMtdThr->setFixedWidth(70);
+    sbMtdThr->setToolTip("The threads of the multithreaded decoder: auto (as WSJT-X: from the logical cores,\n"
+                         "1 to 4 cores: one less, 5 to 8: two less, 9 to 15: three less, more: 12) or 1 .. 12");
+    hm->addWidget(chbMtd);
+    hm->addWidget(sbMtdThr);
+    hm->addStretch(1);
+    g->addLayout(hm, 5, 1);
     chbMiles = new QCheckBox("Distances in miles");
     chbMiles->setToolTip("The distances of the stations in miles (off: km)");
     g->addWidget(chbMiles, 5, 2, 1, 2);
@@ -282,6 +300,8 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     connect(chbPsk, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(chbAutoT, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(chbEarly, &QCheckBox::toggled, this, &FtPanel::applySettings);
+    connect(chbMtd, &QCheckBox::toggled, this, &FtPanel::applySettings);
+    connect(sbMtdThr, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
     connect(chbMiles, &QCheckBox::toggled, this, [this]() { distUnitsUi(); });
     for(QSpinBox *s : { sbFa, sbFb, sbOffset })
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
@@ -456,6 +476,8 @@ void FtPanel::loadSettings()
     leQrzKey->setText(st.value("QrzApiKey", "").toString());
     chbAutoT->setChecked(st.value("AutoTime", true).toBool());
     chbEarly->setChecked(st.value("EarlyDecode", true).toBool());
+    chbMtd->setChecked(st.value("MtdDecode", true).toBool());
+    sbMtdThr->setValue(st.value("MtdThreads", 0).toInt());
     chbMiles->setChecked(st.value("Miles", false).toBool());
     // the correction with decodes (AutoOffsetMs of old could be a search step: not taken)
     autoSaved = st.value("AutoOffsetGoodMs", 0).toInt();
@@ -529,6 +551,8 @@ void FtPanel::saveSettings()
     st.setValue("QrzApiKey", leQrzKey->text().trimmed());
     st.setValue("AutoTime", chbAutoT->isChecked());
     st.setValue("EarlyDecode", chbEarly->isChecked());
+    st.setValue("MtdDecode", chbMtd->isChecked());
+    st.setValue("MtdThreads", sbMtdThr->value());
     st.setValue("Miles", chbMiles->isChecked());
     st.setValue("AutoOffsetGoodMs", autoSaved);
     st.setValue("RxFreq", rxFreq);
@@ -560,6 +584,9 @@ void FtPanel::applySettings()
     s.timeOffsetMs = sbOffset->value();
     s.autoTime = chbAutoT->isChecked();
     s.early = chbEarly->isChecked();
+    s.mtd = chbMtd->isChecked();
+    s.mtdThreads = sbMtdThr->value();
+    s.nftx = txFreq;
     s.dialHz = dial > 0 ? dial : freqs[modeIndex(curMode)][bandOf[modeIndex(curMode)]];
     unit->setSettings(s);
     wfSettings();
@@ -578,6 +605,10 @@ void FtPanel::modeUi()
     const bool w = (curMode == FtUnit::WSPR);
     chbAp->setEnabled(!w);
     chbEarly->setEnabled(curMode == FtUnit::FT8);
+    chbMtd->setEnabled(curMode == FtUnit::FT8 && unit->hasMtd());
+    sbMtdThr->setEnabled(curMode == FtUnit::FT8 && unit->hasMtd());
+    if(!unit->hasMtd())
+        chbMtd->setToolTip("The multithreaded FT8 decoder needs libftx.dll 1.30 or newer");
     sbFa->setEnabled(!w);
     sbFb->setEnabled(!w);
     twAct->horizontalHeaderItem(5)->setText(w ? "Dr" : "AP");

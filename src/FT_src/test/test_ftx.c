@@ -84,17 +84,22 @@ int main(int argc, char **argv)
     if(argc < 3)
     {
         printf("usage: test_ftx ft8|ft4 file.wav [mycall] [depth 1..3]\n"
+               "       test_ftx mtd file.wav [mycall] [threads 0..12]   (FT8, the multithreaded decoder)\n"
                "       test_ftx wspr file.wav [dial MHz] [depth 1..3]\n");
         return 1;
     }
     const int wspr = !strcmp(argv[1], "wspr");
-    int mode = !strcmp(argv[1], "ft8") ? FTX_FT8 : !strcmp(argv[1], "ft4") ? FTX_FT4 : 0;
+    const int mtd = !strcmp(argv[1], "mtd");           /* 1.30: FT8 with the multithreaded decoder */
+    int mode = !strcmp(argv[1], "ft8") || mtd ? FTX_FT8 : !strcmp(argv[1], "ft4") ? FTX_FT4 : 0;
     if(!mode && !wspr) { printf("mode: ft8, ft4 or wspr\n"); return 1; }
     const char *mycall = argc > 3 ? argv[3] : "";
     int depth = argc > 4 ? atoi(argv[4]) : 3;
     int n = 0, rate = 0, ch = 0, bits = 0;
     short *x = readWav(argv[2], &n, &rate, &ch, &bits);
     if(!x) { printf("cannot read %s\n", argv[2]); return 1; }
+    ftx_set_data_dir(".");
+    if(mtd)
+        printf("MTD: %d threads\n", ftx_mtd_threads(argc > 4 ? depth : 0));
     printf("libftx %d, %s: %d samples, %d S/s, %d channel(s), %d bit\n", ftx_version(), argv[2], n, rate, ch, bits);
     if(rate != 12000 || ch != 1 || bits != 16) { printf("need 12000 S/s mono 16-bit\n"); return 1; }
     if(wspr)
@@ -119,8 +124,12 @@ int main(int argc, char **argv)
         double t = now_ms();
         const int sec = s / 12000;                          /* hhmmss of the window start */
         const int hhmmss = (sec / 3600) * 10000 + ((sec / 60) % 60) * 100 + sec % 60;
-        ftx_decode(mode, x + s, len, 200, 3500, 1500, depth, mycall[0] ? 1 : 0, 0,
-                   hhmmss, 0, mycall, "", "", onDecode, &c);   /* 0: the whole period (FT8: 47 + 50) */
+        if(mtd)                                             /* depth: the threads (0 = auto) */
+            ftx_decode_mtd(x + s, len, 200, 3500, 1500, 1500, mycall[0] ? 1 : 0, 0, hhmmss,
+                           argc > 4 ? depth : 0, mycall, "", "", onDecode, &c);
+        else
+            ftx_decode(mode, x + s, len, 200, 3500, 1500, depth, mycall[0] ? 1 : 0, 0,
+                       hhmmss, 0, mycall, "", "", onDecode, &c);   /* 0: the whole period (FT8: 47 + 50) */
         t = now_ms() - t;
         if(t > worst) worst = t;
     }

@@ -939,6 +939,14 @@ High DPI
   Windows нет ftd2xx.dll, и запускает его. vcruntime140*.dll / msvcp140*.dll в win64 (копируются с
   остальными DLL, как в AetherSDR): DeepCW, DeepRTTY и DFNNR без VC++ Redistributable. qmake
   сообщает, если чего-то нет.
+  v405: FT8 / FT4 / WSPR на WSJT-X 3.0.2 и его многопоточном декодере FT8 (MTD). libftx.dll 1.30
+  (FT_src): исходники WSJT-X 3.0.2 (раньше: состояние разработки 3.0.0 на 3.0.0-rc1), lib/ft8var
+  (MTD WSJT-X 3.0, OpenMP), ftx_mtd.f90 (его драйвер: часть FT8 "lmultift8" из lib/decoder.f90 с
+  умолчаниями mainwindow.cpp), ftx_decode_mtd / ftx_mtd_threads / ftx_set_data_dir; ALLCALL7.TXT
+  (его база позывных) в win64, копируется рядом с программой (MicronSDR.pro). FtUnit: полное
+  декодирование FT8 через MTD, если он есть в libftx.dll и включено "Multithreaded decoder (FT8)"
+  (окно FT -> настройки, по умолчанию включено; потоки: auto или 1 .. 12); раннее декодирование
+  на 11,8 с остается стандартным. До этого: design_backup/v404.
   Часть 3: сделана (v286, v287).
 
 Проверить (то, чего не видит компилятор)

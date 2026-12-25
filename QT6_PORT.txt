@@ -954,6 +954,14 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   USB driver" when Windows has no ftd2xx.dll and runs it. vcruntime140*.dll / msvcp140*.dll in win64
   (copied with the other DLLs, as AetherSDR ships them): DeepCW, DeepRTTY and DFNNR without the VC++
   Redistributable. qmake says when either is missing.
+  v405: FT8 / FT4 / WSPR on WSJT-X 3.0.2 and its multithreaded FT8 decoder (MTD). libftx.dll 1.30
+  (FT_src): the sources of WSJT-X 3.0.2 (before: a state of the 3.0.0 development at 3.0.0-rc1),
+  lib/ft8var (the MTD of WSJT-X 3.0, OpenMP), ftx_mtd.f90 (its driver: the FT8 "lmultift8" part of
+  lib/decoder.f90 with the defaults of mainwindow.cpp), ftx_decode_mtd / ftx_mtd_threads /
+  ftx_set_data_dir; ALLCALL7.TXT (its callsign data base) in win64, copied next to the program
+  (MicronSDR.pro). FtUnit: the full FT8 decode by the MTD when libftx.dll has it and "Multithreaded
+  decoder (FT8)" is on (FT window -> settings, on by default; the threads: auto or 1 .. 12); the
+  early decode at 11.8 s stays the standard one. Before it: design_backup/v404.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

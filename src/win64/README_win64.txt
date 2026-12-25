@@ -1,7 +1,7 @@
 MicronSDR - the run-time files of the 64-bit build (Windows x64)
 ================================================================
 Russian version: README_win64_ru.txt
-Version of this file: 05.12.2026 (MicronSDR v404).
+Version of this file: 24.12.2026 (MicronSDR v405).
 
 Everything here is copied next to MicronSDR.exe when the program is
 built (MicronSDR.pro: all *.dll, *.dat, the models and their licenses,
@@ -31,8 +31,12 @@ Audio
   libopus.dll          Opus 1.5.2 (BSD-3-Clause): the audio of the remote mode (micron-server).
 
 Digital modes
-  libftx.dll           FT8 / FT4 / WSPR - the decoders and encoders of WSJT-X (GPL-3.0),
-                       built from ..\FT_src (MSYS2, build.sh).
+  libftx.dll           FT8 / FT4 / WSPR - the decoders and encoders of WSJT-X 3.0.2 (GPL-3.0),
+                       with the multithreaded FT8 decoder (MTD, 1.30 on), built from ..\FT_src
+                       (MSYS2, build.sh).
+  ALLCALL7.TXT         the callsign data base of the multithreaded FT8 decoder (WSJT-X, from
+                       JTDX; read next to the program): calls not in it are not taken from weak
+                       decodes, against false decodes.
   libjs8.dll           JS8 - the decoder of JS8Call (GPL-3.0), built from ..\JS8_src.
   libfdv.dll,
   libcodec2.dll        FreeDV: RADE and codec2 1600 / 700D / 700E (LGPL-2.1 / BSD-2-Clause),
@@ -91,6 +95,7 @@ Without a file
                                 are not affected.
   libopus.dll                   no remote mode.
   cty.dat                       the FT window shows no countries.
+  ALLCALL7.TXT                  the multithreaded FT8 decoder works without its check of the calls.
   vcruntime140*.dll, msvcp140*.dll
                                 DeepCW, DeepRTTY and DFNNR need the VC++ Redistributable on the
                                 computer (most have it); without it they are greyed out.
