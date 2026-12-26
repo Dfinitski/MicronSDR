@@ -391,12 +391,14 @@ bool FtUnit::load()
 void FtUnit::loadParts(const QString &libPath)
 {
     fnPart[0] = fnDecode;
+    fnPartEnc[0] = fnEncode;            // v412: the hash tables of the calls shared (shareCalls)
     nParts = 1;
 #ifndef Q_OS_MACOS
+    cleanCopies(libPath);               // v412
     const int want = std::max(1, std::min((int)MAX_PARTS, QThread::idealThreadCount() / 2));
     if(want <= 1)
         return;
-    nParts = 1 + loadCopies(libPath, "part", 1, want - 1, fnPart + 1);
+    nParts = 1 + loadCopies(libPath, "part", 1, want - 1, fnPart + 1, fnPartEnc + 1);
 #else
     Q_UNUSED(libPath);
 #endif
@@ -405,7 +407,7 @@ void FtUnit::loadParts(const QString &libPath)
 // v411 (from loadParts, v410): n copies of libftx in %USERPROFILE%/MicronSDR/ftx-parts,
 // libftx-<tag><first + i>-<size>-<time>.<suffix>, loaded into out[i]; the number loaded (they
 // stop at the first that fails)
-int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out)
+int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out, FtxEncode *enc)
 {
 #ifndef Q_OS_MACOS
     QFileInfo src(libPath);
@@ -418,21 +420,28 @@ int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n
 #endif
     }
     const QString dir = QDir::homePath() + "/MicronSDR/ftx-parts";
-    if(!src.exists() || !QDir().mkpath(dir))
+    if(!src.exists())
     {
-        qWarning().noquote() << "FT: no copy of" << src.filePath() << "into" << dir;
+        qWarning().noquote() << "FT: no copy of" << src.filePath();
         return 0;
     }
+    const QString exeDir = QCoreApplication::applicationDirPath();
     int got = 0;
     for(int i = 0; i < n; i++)
     {
-        const QString dst = QDir(dir).filePath(QString("libftx-%1%2-%3-%4.%5").arg(QLatin1String(tag)).arg(first + i)
-                                               .arg(src.size()).arg(src.lastModified().toMSecsSinceEpoch())
-                                               .arg(src.suffix()));
-        if(!QFile::exists(dst) && !QFile::copy(src.absoluteFilePath(), dst))
+        // v412: a copy next to the program first (made by the build: libftx-part1.dll ..,
+        // libftx-file0.dll ..), when it is the same library; else the one in the data folder
+        const QString base = QString("libftx-%1%2").arg(QLatin1String(tag)).arg(first + i);
+        QString dst = QDir(exeDir).filePath(base + "." + src.suffix());
+        if(!sameLibrary(src.absoluteFilePath(), dst))
         {
-            qWarning().noquote() << "FT: cannot copy the library to" << dst;
-            break;
+            dst = QDir(dir).filePath(base + QString("-%1-%2.%3").arg(src.size())
+                                     .arg(src.lastModified().toMSecsSinceEpoch()).arg(src.suffix()));
+            if(!QFile::exists(dst) && (!QDir().mkpath(dir) || !QFile::copy(src.absoluteFilePath(), dst)))
+            {
+                qWarning().noquote() << "FT: cannot copy the library to" << dst;
+                break;
+            }
         }
         QLibrary pl(dst);
         FtxDecode f = pl.load() ? (FtxDecode)pl.resolve("ftx_decode") : 0;
@@ -442,6 +451,8 @@ int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n
             break;
         }
         out[i] = f;
+        if(enc)
+            enc[i] = (FtxEncode)pl.resolve("ftx_encode");   // v412
         got++;
     }
     return got;
@@ -451,8 +462,72 @@ int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n
     Q_UNUSED(first);
     Q_UNUSED(n);
     Q_UNUSED(out);
+    Q_UNUSED(enc);
     return 0;
 #endif
+}
+
+// v412: two files the same library (the size, then the bytes)
+bool FtUnit::sameLibrary(const QString &a, const QString &b)
+{
+    QFile fa(a), fb(b);
+    if(!fb.exists() || fa.size() != fb.size() || !fa.open(QIODevice::ReadOnly) || !fb.open(QIODevice::ReadOnly))
+        return false;
+    while(!fa.atEnd())
+    {
+        const QByteArray x = fa.read(1 << 20), y = fb.read(1 << 20);
+        if(x.isEmpty() || x != y)
+            return false;
+    }
+    return true;
+}
+
+// v412: the copies of the data folder made from another library (an older libftx: its size
+// and time in their names) are removed, once at the load (a copy still in use by another
+// instance of the program stays)
+void FtUnit::cleanCopies(const QString &libPath)
+{
+#ifndef Q_OS_MACOS
+    QFileInfo src(libPath);
+    if(!src.exists())
+        return;
+    QDir d(QDir::homePath() + "/MicronSDR/ftx-parts");
+    if(!d.exists())
+        return;
+    const QRegularExpression re("^libftx-(part|file)\\d+-(\\d+)-(\\d+)\\.(dll|so)$");
+    const QString cur = QString("-%1-%2.").arg(src.size()).arg(src.lastModified().toMSecsSinceEpoch());
+    int removed = 0;
+    for(const QString &f : d.entryList(QStringList() << "libftx-*", QDir::Files))
+        if(re.match(f).hasMatch() && !f.contains(cur) && QFile::remove(d.filePath(f)))
+            removed++;
+    if(removed > 0)
+        qInfo().noquote() << "FT:" << removed << "old copy(ies) of libftx removed from" << d.path();
+#else
+    Q_UNUSED(libPath);
+#endif
+}
+
+// v412: libftx keeps the calls it decoded in a hash table of its own (a nonstandard call such as
+// PJ4/K1ABC is sent later as a hash only, <PJ4/K1ABC>); each copy has its own, so a call heard in
+// one part of the band was "<...>" in another. ftx_encode puts the calls of a message into the
+// table of its copy as a decode does: the new decodes of a pass go through the encoder of every
+// copy (between the passes: the copies are idle then)
+void FtUnit::shareCalls(const QVector<Decode> &list, int from, const FtxEncode *enc, int n)
+{
+    if(n < 2)
+        return;
+    int tones[103];
+    char sent[40];
+    for(int i = from; i < list.size(); i++)
+    {
+        const QString &m = list[i].msg;
+        if(m.isEmpty() || m.contains(QLatin1String("<...>")))
+            continue;
+        const QByteArray b = m.left(37).toLatin1();
+        for(int k = 0; k < n; k++)
+            if(enc[k])
+                enc[k](8, b.constData(), tones, sent);
+    }
 }
 
 // v410: FT8 / FT4 by the standard decoder, the band in parts at the same time (each part at
@@ -462,9 +537,14 @@ void FtUnit::decodeBands(const BandJob &j)
 {
     DecodeCtx *ctx = (DecodeCtx *)j.ctx;
     const int parts = std::max(1, std::min(j.fns ? j.nfn : nParts, (j.nfb - j.nfa) / 400));   // fns: v411
+    const int n0 = (int)ctx->list->size();   // v412: the new decodes shared (shareCalls)
     if(parts <= 1)
     {
         decodeBand(0, 1, j);
+        if(j.fns)
+            shareCalls(*ctx->list, n0, fnFileEnc, nFile);
+        else
+            shareCalls(*ctx->list, n0, fnPartEnc, nParts);
         return;
     }
     QMutex lock;
@@ -489,6 +569,10 @@ void FtUnit::decodeBands(const BandJob &j)
     }
     ctx->lock = nullptr;
     ctx->seen = nullptr;
+    if(j.fns)                           // v412
+        shareCalls(*ctx->list, n0, fnFileEnc, nFile);
+    else
+        shareCalls(*ctx->list, n0, fnPartEnc, nParts);
 }
 
 void FtUnit::decodeBand(int k, int parts, const BandJob &j)
@@ -765,7 +849,7 @@ void FtUnit::doFileDecodes()
     {
         // the copies, as many as the parts of the receiver (at least 1); only this thread uses them
         fileLibsTried = true;
-        nFile = loadCopies(ftxLibPath, "file", 0, std::max(1, nParts), fnFile);
+        nFile = loadCopies(ftxLibPath, "file", 0, std::max(1, nParts), fnFile, fnFileEnc);
         qInfo().noquote() << "FT: WAV files:" << nFile << "copy(ies) of libftx of their own";
     }
     QString path, out;
@@ -1100,15 +1184,18 @@ void FtUnit::run()
             int a = autoSet.exchange(AUTO_NONE);
             if(a != AUTO_NONE)
             {
-                // v409: an old saved correction of more than half a period: the same within it
-                const int P0 = periodMs(s.mode);
-                if(s.mode != WSPR && P0 > 0)
+                // v409: an old saved correction of more than half a period: the same within it.
+                // v412: half of the FT8 period (+-7.5 s) in all the modes but WSPR -- the
+                // correction is one for all the modes (the clock of the PC): within half of the
+                // current one it turned -3020 ms into +2980 in JS8 Turbo (6 s), the UTC of the
+                // periods one period off
+                if(s.mode != WSPR)
                 {
-                    a %= P0;
-                    if(a > P0 / 2)
-                        a -= P0;
-                    else if(a <= -P0 / 2)
-                        a += P0;
+                    a %= 15000;
+                    if(a > 7500)
+                        a -= 15000;
+                    else if(a <= -7500)
+                        a += 15000;
                 }
                 autoNow = autoBase = a;
                 autoOff.store(a);
@@ -1497,13 +1584,22 @@ void FtUnit::run()
                     // v409: the correction is the same one period later or earlier (the decoder
                     // sees the same audio), but the periods would be numbered one off - the TX
                     // slot (even / odd) wrong: kept within half a period (WSPR: +-15 s as before)
+                    // v412: within half a period around the correction known to be good (saved, or
+                    // found by the DT of the decodes; one for all the modes), not around 0: a
+                    // period shorter than 15 s (JS8 Turbo 6 s) cannot tell -3020 from +2980 itself;
+                    // never beyond half of the FT8 period (+-7.5 s)
+                    const int ref = autoGood.load();
                     auto norm = [&](int v) {
                         if(wspr)
                             return qBound(-15000, v, 15000);
-                        v %= P;
-                        if(v > P / 2)
+                        v = ref + (v - ref) % P;
+                        if(v - ref > P / 2)
                             v -= P;
-                        else if(v <= -P / 2)
+                        else if(v - ref <= -P / 2)
+                            v += P;
+                        if(v > 7500 && v - P >= -7500)
+                            v -= P;
+                        else if(v <= -7500 && v + P < 7500)
                             v += P;
                         return v;
                     };

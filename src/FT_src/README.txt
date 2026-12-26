@@ -38,7 +38,8 @@ Checking
   ./wsprgen.exe "N7DDC CN87 37" -26 1500                (makes wspr_test.wav, 2 min)
   ./test_ftx.exe wspr wspr_test.wav 14.0956 3           (frequency, MHz; depth 1..3)
 
-Put the built libftx.dll into win64\ next to libfdv.dll (and ALLCALL7.TXT, version 1.30 on).
+Put the built libftx.dll into win64\ next to libfdv.dll. (ALLCALL7.TXT was needed by the MTD
+only; MicronSDR does not call ftx_decode_mtd since v410 and does not ship it since v412.)
 
 Version 1.21: ftx_decode with nzhsym = 0 - the whole period in one call (FT8: the decoder is run
   at 47 and then at 50 half-symbols, as WSJT-X does; a call at 50 alone, at depth 2..3, decoded

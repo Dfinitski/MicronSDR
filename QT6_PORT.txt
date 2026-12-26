@@ -1036,6 +1036,22 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
     (MicronSDR\ftx-parts\libftx-fileK-..., as many as the parts of the receiver, made at the
     first file).
   FtUnit.h/.cpp. Before it: design_backup/v410.
+  v412: FTX (as AetherSDR build 1160) and the time correction.
+  - The call hash tables: every copy of libftx.dll kept its own (a nonstandard call such as
+    PJ4/K1ABC heard in one part of the band was "<...>" in another). ftx_encode puts the calls of
+    a message into the table of its copy as a decode does: after every pass the new decodes go
+    through the encoder of every copy (FtUnit::shareCalls; the WAV copies among themselves).
+  - The copies: next to the program first (libftx-part1..3.dll, libftx-file0..3.dll, made after
+    the link by MicronSDR.pro), taken when the same bytes as libftx.dll; else in
+    %USERPROFILE%\MicronSDR\ftx-parts as before. The copies there made from another libftx.dll
+    (its size and time in their names) are removed at the start.
+  - The time correction (one for all the modes): the saved one is brought within +-7.5 s (half
+    of the FT8 period) in all the modes but WSPR, not within half of the current period (JS8
+    Turbo, 6 s: -3020 ms became +2980, the UTC of the periods one period off); the found one
+    within half a period around the correction known to be good, not around 0.
+  - The MTD leftovers: no ALLCALL7.TXT (MicronSDR.pro, THIRD_PARTY.md, win64\README_win64.txt,
+    FT_src\README.txt), the field nftx removed.
+  FtUnit.h/.cpp, FtPanel.cpp, MicronSDR.pro. Before it: design_backup/v411.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

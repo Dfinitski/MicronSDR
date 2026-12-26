@@ -9,8 +9,7 @@ following parts; their own license files are kept in their folders.
 | WDSP (receiver NB / NR / ANF / EQ, NNR, NR2, transmitter) | `src/WDSP_src/`, `src/win64/libwdsp*.dll` | Warren Pratt, NR0V | GPL-2.0-or-later |
 | AetherSDR (WB window, NNR / DFNNR / NR2 settings, WDSP patches 34 / 35, waterfall) | ported code, marked in the file headers | AetherSDR developers | GPL-3.0 |
 | QUISK (the receiver chain QRxChain follows it) | `src/QRxChain.*` | Jim Ahlstrom, N2ADR | GPL-2.0-or-later |
-| WSJT-X 3.0.2 decoders (FT8 / FT4 / WSPR, the multithreaded FT8 decoder) | `src/FT_src/`, `src/win64/libftx.dll` | Joe Taylor, K1JT, and the WSJT-X team | GPL-3.0 (`src/FT_src/COPYING`) |
-| ALLCALL7.TXT (callsign data base of the multithreaded FT8 decoder) | `src/FT_src/`, `src/win64/` | the JTDX / WSJT-X developers (calls spotted to pskreporter.info) | distributed with WSJT-X (GPL-3.0) |
+| WSJT-X 3.0.2 decoders (FT8 / FT4 / WSPR; the multithreaded FT8 decoder is in the library but not used since v410) | `src/FT_src/`, `src/win64/libftx.dll` | Joe Taylor, K1JT, and the WSJT-X team | GPL-3.0 (`src/FT_src/COPYING`) |
 | JS8Call core | `src/JS8_src/`, `src/js8/`, `src/win64/libjs8.dll` | Jordan Sherer, KN4CRD, and the JS8Call developers | GPL-3.0 |
 | FreeDV / codec2 / RADE | `src/FreeDV_src/`, `src/win64/libfdv.dll`, `src/win64/libcodec2.dll` | David Rowe, VK5DGR, and contributors | LGPL-2.1 (codec2), BSD-2-Clause (RADE) |
 | FFTW 3.3.5 | `src/win64/libfftw3-3.dll`, `src/WDSP_src/fftw3.h` | M. Frigo, S. G. Johnson | GPL-2.0-or-later |

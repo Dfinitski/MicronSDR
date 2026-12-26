@@ -32,11 +32,11 @@ Audio
 
 Digital modes
   libftx.dll           FT8 / FT4 / WSPR - the decoders and encoders of WSJT-X 3.0.2 (GPL-3.0),
-                       with the multithreaded FT8 decoder (MTD, 1.30 on), built from ..\FT_src
-                       (MSYS2, build.sh).
-  ALLCALL7.TXT         the callsign data base of the multithreaded FT8 decoder (WSJT-X, from
-                       JTDX; read next to the program): calls not in it are not taken from weak
-                       decodes, against false decodes.
+                       built from ..\FT_src (MSYS2, build.sh). Its multithreaded FT8 decoder
+                       (MTD, 1.30 on) is not used since v410, so ALLCALL7.TXT is not needed.
+                       Copies next to the program (libftx-part1..3.dll, libftx-file0..3.dll) are
+                       made by the build (v412); without them the program makes its own in
+                       %USERPROFILE%\MicronSDR\ftx-parts.
   libjs8.dll           JS8 - the decoder of JS8Call (GPL-3.0), built from ..\JS8_src.
   libfdv.dll,
   libcodec2.dll        FreeDV: RADE and codec2 1600 / 700D / 700E (LGPL-2.1 / BSD-2-Clause),
@@ -95,7 +95,6 @@ Without a file
                                 are not affected.
   libopus.dll                   no remote mode.
   cty.dat                       the FT window shows no countries.
-  ALLCALL7.TXT                  the multithreaded FT8 decoder works without its check of the calls.
   vcruntime140*.dll, msvcp140*.dll
                                 DeepCW, DeepRTTY and DFNNR need the VC++ Redistributable on the
                                 computer (most have it); without it they are greyed out.

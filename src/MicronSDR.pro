@@ -401,10 +401,9 @@ win32:contains(QT_ARCH, x86_64) {
     win64model.files = $$existingFiles($$PWD/win64/model.onnx $$PWD/win64/model.onnx.json \
         $$PWD/win64/deeprtty.onnx $$PWD/win64/deeprtty.onnx.json \
         $$PWD/win64/DeepFilterNet3_onnx.tar.gz $$PWD/win64/DeepFilterNet_LICENSE.txt \
-        $$PWD/win64/DeepFilterNet_LICENSE-APACHE.txt $$PWD/win64/DeepFilterNet_LICENSE-MIT.txt \
-        $$PWD/win64/ALLCALL7.TXT)
-    # v405: ALLCALL7.TXT - the callsign data base of the multithreaded FT8 decoder (libftx.dll 1.30,
-    # WSJT-X 3.0: lib/ft8var), read next to the program
+        $$PWD/win64/DeepFilterNet_LICENSE-APACHE.txt $$PWD/win64/DeepFilterNet_LICENSE-MIT.txt)
+    # v412: no ALLCALL7.TXT any more (the callsign data base of the multithreaded FT8 decoder of
+    # v405, removed in v410)
     win64model.path = $$DLL_OUT
 
     # v404: the USB driver of the device (FTDI D2XX, its setup executable CDM*.exe and its licence),
@@ -452,6 +451,15 @@ win32:contains(QT_ARCH, x86_64) {
     COPIES += win64dlls win64dat win64model qtdlls qtplatforms qtimageformats qtstyles qticonengines
     !isEmpty(qttls.files): COPIES += qttls
     !isEmpty(win64drivers.files): COPIES += win64drivers
+    # v412: the copies of libftx.dll for the parts of the band (libftx-part1..3) and for the WAV
+    # files (libftx-file0..3) next to the program, after the link (FtUnit::loadCopies takes them
+    # when they are the same library; else it makes its own in %USERPROFILE%\MicronSDR\ftx-parts)
+    exists($$PWD/win64/libftx.dll) {
+        for(ftxc, $$list(part1 part2 part3 file0 file1 file2 file3)) {
+            QMAKE_POST_LINK += $$QMAKE_COPY_FILE $$shell_quote($$shell_path($$PWD/win64/libftx.dll)) \
+                $$shell_quote($$shell_path($$DLL_OUT/libftx-$${ftxc}.dll)) $$escape_expand(\\n\\t)
+        }
+    }
     !exists($$PWD/win64/vcruntime140.dll): message("no VC++ runtime in win64 (vcruntime140*.dll, msvcp140*.dll): DeepCW, DeepRTTY and DFNNR need the VC++ Redistributable on the computer")
     isEmpty(win64drivers.files): message("no USB driver in win64/drivers (CDM*.exe of FTDI): the program can only point to the FTDI page")
     message("64-bit build: run-time files go to $$DLL_OUT")

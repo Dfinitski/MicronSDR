@@ -67,7 +67,6 @@ public:
         bool    autoTime = true;    // the time correction found by itself (the DT of the stations)
         qint64  dialHz = 0;         // WSPR: the dial frequency (the frequencies of the decodes)
         bool    early = true;       // the early decode: FT8 at 11.8 s (as WSJT-X, Normal / Deep), JS8 at 90 % of the signal
-        int     nftx = 1500;        // the TX audio frequency (Hz) (v410: not used, the MTD is gone)
         // v410: the decoder input of every period (FT8 / FT4 / WSPR) into
         // %USERPROFILE%/MicronSDR/save/yymmdd_hhmmss.wav (UTC of the period start)
         bool    saveWavs = false;
@@ -240,7 +239,6 @@ private:
         int nfn = 0;
     };
     void loadParts(const QString &libPath);
-    int loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out);   // v411
     QString ftxLibPath;
     void decodeBands(const BandJob &j);
     void decodeBand(int k, int parts, const BandJob &j);
@@ -250,6 +248,14 @@ private:
     typedef int (*FtxEncode)(int, const char *, int *, char *);
     typedef int (*WsprEncode)(const char *, unsigned char *);
     FtxEncode fnEncode = 0;
+    // v412: the copies made / found (next to the program first) and removed when old; their
+    // encoders share the calls of the decodes (the hash tables, see shareCalls)
+    int loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out, FtxEncode *enc);
+    static bool sameLibrary(const QString &a, const QString &b);
+    void cleanCopies(const QString &libPath);
+    void shareCalls(const QVector<Decode> &list, int from, const FtxEncode *enc, int n);
+    FtxEncode fnPartEnc[MAX_PARTS] = { 0, 0, 0, 0 };
+    FtxEncode fnFileEnc[MAX_PARTS] = { 0, 0, 0, 0 };    // the file thread only
     WsprEncode fnWsprEnc = 0;
     QMutex encMtx;
     QList<QPair<int, QString>> encQ;

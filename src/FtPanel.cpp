@@ -676,7 +676,6 @@ void FtPanel::applySettings()
     s.timeOffsetMs = unit->manualTimeMs();  // v410: typed, for all the modes
     s.autoTime = unit->autoTimeOn();
     s.early = chbEarly->isChecked();
-    s.nftx = txFreq;
     s.saveWavs = chbSaveWav && chbSaveWav->isChecked();   // v410
     s.dialHz = dial > 0 ? dial : freqs[modeIndex(curMode)][bandOf[modeIndex(curMode)]];
     unit->setSettings(s);
