@@ -12,6 +12,7 @@
 #include <cstring>
 #include <algorithm>
 #include <QTimeZone>
+#include <QSet>
 
 namespace {
 
@@ -561,9 +562,19 @@ void FtUnit::run()
             }
         }
         {
-            const int a = autoSet.exchange(AUTO_NONE);
+            int a = autoSet.exchange(AUTO_NONE);
             if(a != AUTO_NONE)
             {
+                // v409: an old saved correction of more than half a period: the same within it
+                const int P0 = periodMs(s.mode);
+                if(s.mode != WSPR && P0 > 0)
+                {
+                    a %= P0;
+                    if(a > P0 / 2)
+                        a -= P0;
+                    else if(a <= -P0 / 2)
+                        a += P0;
+                }
                 autoNow = autoBase = a;
                 autoOff.store(a);
                 autoGood.store(a);
@@ -883,7 +894,25 @@ void FtUnit::run()
                         case JS8S: step = 4000; break;
                         default: step = 2000; break;
                     }
-                    if(!list.isEmpty() || !earlyList.isEmpty())
+                    // v409: the correction is the same one period later or earlier (the decoder
+                    // sees the same audio), but the periods would be numbered one off - the TX
+                    // slot (even / odd) wrong: kept within half a period (WSPR: +-15 s as before)
+                    auto norm = [&](int v) {
+                        if(wspr)
+                            return qBound(-15000, v, 15000);
+                        v %= P;
+                        if(v > P / 2)
+                            v -= P;
+                        else if(v <= -P / 2)
+                            v += P;
+                        return v;
+                    };
+                    QSet<QString> uniq;
+                    for(const Decode &d : list)
+                        uniq.insert(d.msg);
+                    for(const Decode &d : earlyList)
+                        uniq.insert(d.msg);
+                    if(!uniq.isEmpty())
                     {
                         std::vector<float> dts;
                         for(const Decode &d : list)
@@ -895,26 +924,50 @@ void FtUnit::run()
                         const double lim = wspr ? 0.5 : (s.mode == FT8 || s.mode == JS8N || s.mode == JS8S) ? 0.08 : (s.mode == FT4 || s.mode == JS8F) ? 0.04 : 0.02;
                         if(fabs(md) > lim)
                             next = autoNow - (int)lround(md * 1000.0 * (fabs(md) > 0.5 ? 1.0 : 0.5));
+                        next = norm(next);
                         autoBase = next;
-                        autoGood.store(next);   // saved at the end (not a search step)
+                        // v409: saved at the end only when sure - not one single decode found by a
+                        // search step (a false decode there could give a wrong correction that is
+                        // saved and taken again at every start)
+                        if(!searching.load() || uniq.size() >= 2)
+                            autoGood.store(next);
                         noDec = searchStep = 0;
                         searching.store(false);
                     }
-                    else if(!wspr && ++noDec >= 2)
+                    else if(!wspr && firstPos <= 12000 && ++noDec >= (searching.load() ? 1 : 2))
                     {
-                        searchStep = (searchStep + 1) % 7;          // 0 = the base
-                        if(searchStep == 0 && autoBase != 0)
+                        // (v409: a period begun later - after a step of the correction - is not
+                        // counted as one without decodes; a search step: one full period is
+                        // enough, the base: two - the stations may all be in the other half)
+                        // v409: the steps - the base, then 0 (the PC clock right: an old
+                        // correction need not be right any more), then around the base and
+                        // around 0; the whole period is covered (FT8 +-6 s and the DT range of
+                        // the decoder +-2.5 s)
+                        std::vector<int> cand { norm(autoBase) };
+                        auto add = [&](int v) {
+                            v = norm(v);
+                            for(int c : cand)
+                                if(abs(c - v) < step / 2)
+                                    return;
+                            cand.push_back(v);
+                        };
+                        add(0);
+                        for(int k = 1; k <= 3; k++)
                         {
-                            // a whole search round without decodes: around 0 from now on (an
-                            // old correction need not be right any more: the PC clock set)
-                            qDebug() << "FT: time correction: no decodes around" << autoBase << "ms, now around 0";
-                            autoBase = 0;
+                            add(autoBase - k * step);
+                            add(autoBase + k * step);
                         }
-                        const int k = (searchStep + 1) / 2;
-                        next = autoBase + ((searchStep & 1) ? -k : k) * step;
+                        for(int k = 1; k <= 3; k++)
+                        {
+                            add(-k * step);
+                            add(k * step);
+                        }
+                        searchStep = (searchStep + 1) % (int)cand.size();      // 0 = the base
+                        noDec = 0;
+                        next = cand[searchStep];
                         searching.store(searchStep != 0);
                     }
-                    next = qBound(-15000, next, 15000);
+                    next = norm(next);
                     if(next != autoNow)
                     {
                         qDebug() << "FT: time correction" << autoNow << "->" << next << "ms"

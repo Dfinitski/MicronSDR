@@ -980,6 +980,15 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   disabled and shows the correction in use (typed + automatic, as it changes; the tool tip says
   when it searches and what was typed); off: the typed one, to edit, as before. The typed value
   is kept apart (manualOffset) and saved as before (TimeOffsetMs). Before it: design_backup/v407.
+  v409: the automatic time correction finds itself again sooner. The search: the base, then 0
+  (the PC clock right - an old correction need not be right any more), then around the base and
+  around 0 (before: around the base only, 0 only after a whole round of 3 - 5 min); a search step
+  waits one full period (the base two), a period begun later after a step is not counted. The
+  correction kept within half a period (FT8 +-7.5 s; WSPR +-15 s as before): one period more or
+  less decodes the same but numbers the periods one off (the TX slot even / odd wrong); the saved
+  one too. A correction found by a search step with a single decode is followed but not saved
+  (a false decode had saved -10176 ms, taken again at every start). FtUnit.cpp. Before it:
+  design_backup/v408.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
