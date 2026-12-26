@@ -307,7 +307,7 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     chbAp->setToolTip("A priori decoding (as WSJT-X): weaker signals with the known parts of the\n"
                       "messages (CQ, my call); needs my call. The decodes: the column AP (a1 .. a6).\n"
                       "FT4: with Decoding Normal or Deep. Not in WSPR.");
-    g->addWidget(chbAp, 1, 2, 1, 2);
+    // v414: chbAp moved to the row of Early decode (where MTD was), see there
     g->addWidget(new QLabel("Search, Hz:"), 2, 0);
     QHBoxLayout *hr = new QHBoxLayout;
     sbFa = new QSpinBox;
@@ -352,6 +352,15 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
                          "about 2 s before the period ends; the full decode at 14.4 s adds the weak ones.\n"
                          "With Decoding Normal or Deep.");
     g->addWidget(chbEarly, 5, 0);
+    // v414 (as AetherSDR build 1158): AP decoding here, in the place of MTD, a gap after Early decode
+    {
+        QHBoxLayout *ha = new QHBoxLayout;
+        ha->setContentsMargins(0, 0, 0, 0);
+        ha->addSpacing(12);
+        ha->addWidget(chbAp);
+        ha->addStretch(1);
+        g->addLayout(ha, 5, 1);
+    }
     // v410: the MTD (v405) is gone: it decoded fewer stations than the standard decoder and was
     // not faster; the standard one now decodes the band in parts at the same time
     // (FtUnit::decodeBands)
