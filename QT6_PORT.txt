@@ -1052,6 +1052,12 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   - The MTD leftovers: no ALLCALL7.TXT (MicronSDR.pro, THIRD_PARTY.md, win64\README_win64.txt,
     FT_src\README.txt), the field nftx removed.
   FtUnit.h/.cpp, FtPanel.cpp, MicronSDR.pro. Before it: design_backup/v411.
+  v413: the top row of the FT window (as AetherSDR builds 1154 - 1156), the look unchanged: the
+  band list draws its text centred in its real working field (the inner edge of the frame to the
+  line of the arrow, 2 px off each; the field of the style can be narrower and off the centre);
+  the dial frequency: its line edit put on the same field, the text centred, the list as wide as
+  "1999.000" needs (measured with the font of the field, at the show and at a font / style
+  change; was 104 px). FtPanel.cpp. Before it: design_backup/v412.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

@@ -41,6 +41,138 @@ static const struct { int mode, band; qint64 hz; const char *note; } ALT_FREQ[] 
 
 // the look: styles/decoders.qss and the theme (v320; was a grey style sheet here)
 
+namespace {
+
+// v413 (as AetherSDR builds 1154 / 1155): the band list of the top row -- its look as before,
+// the text centred in its real working field: from the inner edge of the frame to the line of
+// the arrow, 2 px off each (SC_ComboBoxEditField of a style sheet can be narrower and off the
+// centre: the text cut)
+class FtxCenterCombo : public QComboBox
+{
+public:
+    FtxCenterCombo() : QComboBox() {}
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        QStylePainter p(this);
+        QStyleOptionComboBox opt;
+        initStyleOption(&opt);
+        const QString t = opt.currentText;
+        opt.currentText.clear();
+        p.drawComplexControl(QStyle::CC_ComboBox, opt);
+        const QRect all = rect();
+        const QRect arrow = style()->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxArrow, this);
+        int right = all.right() - 20;                  // the arrow of the window style: 18 px and its line
+        if(arrow.isValid() && arrow.left() > all.left() + all.width() / 2)
+            right = arrow.left() - 1;
+        const QRect r(QPoint(all.left() + 3, all.top()), QPoint(right - 2, all.bottom()));
+        p.setPen(opt.palette.color(isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::ButtonText));
+        p.drawText(r, Qt::AlignCenter, fontMetrics().elidedText(t, Qt::ElideRight, r.width()));
+    }
+};
+
+// v413 (as AetherSDR build 1156): the dial frequency of the top row -- the working field found as in
+// FtxCenterCombo (the inner edge of the frame .. the line of the arrow, 2 px off each), the line
+// edit put on it, its text centred; the combo as wide as the widest frequency "1999.000" needs
+class FtxFreqCombo : public QComboBox
+{
+public:
+    FtxFreqCombo() : QComboBox(), busy(false) {}
+    // after setEditable(true)
+    void attachEdit()
+    {
+        if(lineEdit())
+        {
+            lineEdit()->setAlignment(Qt::AlignCenter);
+            lineEdit()->installEventFilter(this);
+        }
+        fitWidth();
+    }
+protected:
+    // the right edge of the arrow's room from the right of the combo
+    int arrowRoom() const
+    {
+        QStyleOptionComboBox opt;
+        initStyleOption(&opt);
+        const QRect arrow = style()->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxArrow, this);
+        if(arrow.isValid() && arrow.left() > width() / 2)
+            return width() - arrow.left();
+        return 21;                                    // the arrow of the window style: 18 px, its line, the frame
+    }
+    QRect fieldRect() const
+    {
+        // x: the inner edge of the frame + 2 .. the line of the arrow - 2
+        return QRect(3, 0, std::max(1, width() - arrowRoom() - 1 - 2 - 3), height());
+    }
+    void placeEdit()
+    {
+        QLineEdit *le = lineEdit();
+        if(!le || busy)
+            return;
+        const QRect f = fieldRect();
+        const QRect g(f.left(), le->geometry().top(), f.width(), le->geometry().height());
+        if(le->geometry() != g)
+        {
+            busy = true;
+            le->setGeometry(g);
+            busy = false;
+        }
+    }
+    void fitWidth()
+    {
+        QLineEdit *le = lineEdit();
+        if(!le || busy)
+            return;
+        // what the line edit keeps of its width for the frame, padding and margins of its own
+        QStyleOptionFrame fo;
+        fo.initFrom(le);
+        fo.rect = le->rect();
+        fo.lineWidth = le->hasFrame() ? le->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, &fo, le) : 0;
+        fo.midLineWidth = 0;
+        const QRect c = le->style()->subElementRect(QStyle::SE_LineEditContents, &fo, le);
+        const QMargins tm = le->textMargins();
+        const int keep = (le->rect().width() - c.width()) + 2 * 2 + tm.left() + tm.right();   // 2: QLineEdit's own margin
+        const int text = le->fontMetrics().horizontalAdvance(QStringLiteral("1999.000")) + 2;  // + the cursor
+        const int w = 3 + keep + text + 2 + 1 + arrowRoom();
+        if(w != width())
+        {
+            busy = true;
+            setFixedWidth(w);
+            busy = false;
+        }
+        placeEdit();
+    }
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        if(o == lineEdit() && (e->type() == QEvent::Move || e->type() == QEvent::Resize))
+            placeEdit();
+        else if(o == lineEdit() && (e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange
+                                    || e->type() == QEvent::Polish))
+            QTimer::singleShot(0, this, [this]() { fitWidth(); });
+        return QComboBox::eventFilter(o, e);
+    }
+    void resizeEvent(QResizeEvent *e) override
+    {
+        QComboBox::resizeEvent(e);
+        placeEdit();
+    }
+    void showEvent(QShowEvent *e) override
+    {
+        QComboBox::showEvent(e);
+        fitWidth();
+    }
+    void changeEvent(QEvent *e) override
+    {
+        QComboBox::changeEvent(e);
+        if(e->type() == QEvent::FontChange || e->type() == QEvent::StyleChange)
+            fitWidth();
+    }
+private:
+    bool busy;
+};
+
+} // namespace
+
 FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     : QWidget(parent), unit(u), curMode(FtUnit::FT8), dial(0), running(false), rxFreq(1500), txFreq(1500),
       autoSaved(0), ctyLoaded(false), lastPeriodShown(0)
@@ -79,12 +211,14 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     bgMode->setExclusive(true);
     connect(bgMode, &QButtonGroup::idClicked, this, [this](int m) { setMode(m); });
     h1->addSpacing(10);
-    cbBand = new QComboBox;
+    cbBand = new FtxCenterCombo;          // v413: the text centred in its working field
     cbBand->setFixedWidth(68);
     h1->addWidget(cbBand);
-    cbFreq = new QComboBox;
+    FtxFreqCombo *cbF = new FtxFreqCombo;   // v413: as wide as "1999.000", the text centred
+    cbFreq = cbF;
     cbFreq->setEditable(true);
-    cbFreq->setFixedWidth(104);
+    cbFreq->setFixedWidth(104);              // until shown: then fitted (FtxFreqCombo::fitWidth)
+    cbF->attachEdit();
     cbFreq->setToolTip("The dial frequency, kHz (USB). Type another one and Enter: kept for this band and mode");
     h1->addWidget(cbFreq);
     h1->addWidget(new QLabel("kHz"));
