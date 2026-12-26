@@ -954,6 +954,13 @@ High DPI
   раньше (повторы раннего и полного - один раз). MTD стартует в 14,1 с (nzhsym 49 - звук, который
   он берет) вместо 14,4 с. ft_audio / ft_iq / ft_rx / ft_wspr.wav пишутся после декода, а не до него.
   До этого: design_backup/v405.
+  v407: протокол UDP WSJT-X в окне FTX, в обе стороны (как в AetherSDR сборки 1135): FtUdp.h/.cpp
+  (клиентская сторона Network/NetworkMessage WSJT-X 3.0, схема 2/3), FtPanelUdp.cpp. Наружу:
+  Heartbeat, Status (при изменении), Decode / WSPR Decode (каждый показанный декод), Clear, QSO
+  Logged + Logged ADIF, Close. Внутрь, при включенном "Accept UDP requests": Reply (как двойной
+  щелчок по этому декоду), Halt Tx, Free Text (Tx5), Location (мой локатор на сеанс), Highlight
+  Callsign, Replay, Clear, Configure, Close. Настройки: "WSJT-X UDP:" адрес / порт (127.0.0.1:2237,
+  вкл.), "Accept UDP requests" (выкл.). До этого: design_backup/v406.
   Часть 3: сделана (v286, v287).
 
 Проверить (то, чего не видит компилятор)

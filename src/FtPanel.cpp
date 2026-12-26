@@ -268,7 +268,8 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
                          "(QRZ.com takes the QSOs with this key, not with the login and password)");
     g->addWidget(leQrzKey, 9, 3);
     lbPsk = new QLabel("PSK Reporter: off");
-    g->addWidget(lbPsk, 10, 0, 1, 4);
+    buildUdpUi(g, 10);                  // v407: the WSJT-X UDP protocol (FtPanelUdp.cpp)
+    g->addWidget(lbPsk, 11, 0, 1, 4);
     g->setColumnStretch(1, 1);
     g->setColumnStretch(3, 1);
     v->addWidget(gbSet);
@@ -378,7 +379,15 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     connect(pbClear, &QPushButton::clicked, this, [this]() {
         twAct->setRowCount(0);
         dtHist.clear();
+        udpCleared();                   // v407
     });
+    // v407: WSJT-X UDP Status "Decoding" - a period ended, its decode begins
+    connect(unit, &FtUnit::periodStarted, this, [this](qint64, int m) {
+        if(!running || FtUnit::isJs8(m) || txOn)
+            return;
+        udpDecoding = true;
+        udpStatus();
+    }, Qt::QueuedConnection);
 
     tick = new QTimer(this);
     tick->setInterval(200);
@@ -489,6 +498,7 @@ void FtPanel::loadSettings()
     txFreq = st.value("TxFreq", 1500).toInt();
     pbSettings->setChecked(st.value("SettingsOpen", false).toBool());
     loadTxSettings(st);
+    loadUdpSettings(st);                // v407
     st.remove("WaterfallGeometry");
     wfHeight = qBound(60, st.value("WaterfallHeight", 170).toInt(), 2000);
     sbWf0->setValue(st.value("WaterfallFrom", 0).toInt());
@@ -541,7 +551,8 @@ void FtPanel::saveSettings()
         }
     }
     st.setValue("MyCall", leCall->text().trimmed().toUpper());
-    st.setValue("MyGrid", leGrid->text().trimmed());
+    // v407: a Location of the WSJT-X UDP server is for the session only
+    st.setValue("MyGrid", udpGridSaved.isNull() ? leGrid->text().trimmed() : udpGridSaved);
     st.setValue("Antenna", leAnt->text().trimmed());
     st.setValue("Rig", leRig->text().trimmed());
     st.setValue("Depth", cbDepth->currentIndex());
@@ -562,6 +573,7 @@ void FtPanel::saveSettings()
     st.setValue("TxFreq", txFreq);
     st.setValue("SettingsOpen", pbSettings->isChecked());
     saveTxSettings(st);
+    saveUdpSettings(st);                // v407
     st.setValue("WaterfallHeight", wfHeight);
     st.setValue("WaterfallFrom", sbWf0->value());
     st.setValue("WaterfallTo", sbWf1->value());
@@ -790,6 +802,7 @@ void FtPanel::start()
     lastAction = QDateTime::currentMSecsSinceEpoch();
     lbStat->setText(unit->error().isEmpty() ? QString("Waiting for the first period") : unit->error());
     modeUi();
+    udpApply();                         // v407: the WSJT-X UDP server (Heartbeat, Status)
 }
 
 void FtPanel::stop()
@@ -806,6 +819,14 @@ void FtPanel::stop()
         wf->setRunning(false);
     psk->setEnabled(false);
     tick->stop();
+    // v407: the WSJT-X UDP server told that the client goes (as WSJT-X closing)
+    udpCleared();
+    if(udp)
+    {
+        udp->closeDown();
+        udp->setServer(QString(), 0);
+    }
+    udpDecoding = false;
     saveSettings();
 }
 
@@ -823,6 +844,7 @@ void FtPanel::onTick()
         lv += unit->autoSearching() ? QString("  t %1 s?").arg(unit->autoOffsetMs() / 1000.0, 0, 'f', 1)
                                     : QString("  t %1%2 s").arg(unit->autoOffsetMs() >= 0 ? "+" : "").arg(unit->autoOffsetMs() / 1000.0, 0, 'f', 2);
     lbLevel->setText(lv);
+    udpStatus();                        // v407: WSJT-X UDP Status, when it changed
 }
 
 // ---- decodes ---------------------------------------------------------------------------------------
@@ -893,6 +915,11 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
     if(!running || FtUnit::isJs8(mode))
         return;
     const QDateTime t = QDateTime::fromMSecsSinceEpoch(periodStartMs, QTimeZone::utc());
+    if(!early && !partial && (decodeMs < 0 || txPeriodsMs.contains(periodStartMs)) && udpDecoding)
+    {
+        udpDecoding = false;            // v407: no decodes of this period
+        udpStatus();
+    }
     if(decodeMs < 0)
     {
         if(mode == FtUnit::WSPR)
@@ -1081,6 +1108,7 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
                 it->setData(Qt::UserRole, periodStartMs);       // (a double click: the period of the station)
             twAct->setItem(r, c, it);
         }
+        udpDecoded(periodStartMs, mode, d, r);                  // v407: WSJT-X UDP
         if(!call.isEmpty())
         {
             addStation(call, grid, d.snr, cq, t);
@@ -1112,6 +1140,11 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
         lbDt->setProperty("dt", fabs(avg) > lim ? "bad" : "good");     // its colour: styles/decoders.qss
         lbDt->style()->unpolish(lbDt);
         lbDt->style()->polish(lbDt);
+    }
+    if(!early && !partial)
+    {
+        udpDecoding = false;    // v407: the decodes of the period are all in
+        udpStatus();
     }
 }
 

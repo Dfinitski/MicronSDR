@@ -771,6 +771,7 @@ void FtPanel::logQso()
     if(FtLog::append(qso, &why))
     {
         qsoLogged = true;
+        udpQsoLogged();                                 // v407: QSO Logged + Logged ADIF (WSJT-X UDP)
         lbStat->setText(QString("QSO with %1 logged (%2 / %3%4)").arg(qso.call, qso.rstSent, qso.rstRcvd.isEmpty() ? "?" : qso.rstRcvd)
                         .arg(qso.powerW > 0 ? QString(", %1 W").arg(qso.powerW, 0, 'f', 1) : QString()));
         qDebug().noquote() << "FT: logged" << FtLog::record(qso);

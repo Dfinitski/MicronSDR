@@ -46,6 +46,8 @@ SOURCES += main.cpp\
         ConfigFile.cpp \
         FtWaterfall.cpp \
         FtPanelTx.cpp \
+        FtPanelUdp.cpp \
+        FtUdp.cpp \
         FtTx.cpp \
         FtNet.cpp \
         SpotNet.cpp \
@@ -140,6 +142,7 @@ HEADERS  += micronsdr.h \
             FtWaterfall.h \
             FtTx.h \
             FtNet.h \
+            FtUdp.h \
             SpotNet.h \
             FdvUnit.h \
             TciServer.h \

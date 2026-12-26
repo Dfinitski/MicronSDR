@@ -969,6 +969,13 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   with the same decodes as before (the early + full repeats shown once). The MTD starts at 14.1 s
   (nzhsym 49, the audio it takes) instead of 14.4 s. ft_audio / ft_iq / ft_rx / ft_wspr.wav are
   written after the decode, not before it. Before it: design_backup/v405.
+  v407: the UDP protocol of WSJT-X in the FTX window, both ways (as AetherSDR build 1135): FtUdp.h/.cpp
+  (the client side of Network/NetworkMessage of WSJT-X 3.0, schema 2/3), FtPanelUdp.cpp. Out:
+  Heartbeat, Status (when it changes), Decode / WSPR Decode (each decode as shown), Clear, QSO
+  Logged + Logged ADIF, Close. In, with "Accept UDP requests" on: Reply (as a double click on that
+  decode), Halt Tx, Free Text (Tx5), Location (my locator for the session), Highlight Callsign,
+  Replay, Clear, Configure, Close. Settings: "WSJT-X UDP:" host / port (127.0.0.1:2237, on),
+  "Accept UDP requests" (off). Before it: design_backup/v406.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
