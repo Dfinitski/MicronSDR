@@ -330,6 +330,18 @@ FtUnit::~FtUnit()
     active.store(false);
     quit.store(true);
     wait(5000);
+    // v411: the thread of the WAV files ends after its file
+    QThread *ft = nullptr;
+    {
+        QMutexLocker l(&fileMtx);
+        ft = fileThread;
+        fileThread = nullptr;
+    }
+    if(ft)
+    {
+        ft->wait();
+        delete ft;
+    }
 }
 
 bool FtUnit::load()
@@ -361,6 +373,7 @@ bool FtUnit::load()
     fnEncode = (FtxEncode)lib.resolve("ftx_encode");    // 1.20 on
     fnWsprEnc = (WsprEncode)lib.resolve("wspr_encode");
     // v410: the parts of the band (copies of the library), instead of the MTD
+    ftxLibPath = lib.fileName();          // v411: for the copies of the WAV files too
     loadParts(lib.fileName());
     qDebug() << "FT: libftx" << ver() << "loaded" << (fnWspr ? "(WSPR)" : "(no WSPR: an old one)")
              << (fnEncode ? "(TX)" : "(no TX: older than 1.20)")
@@ -383,6 +396,18 @@ void FtUnit::loadParts(const QString &libPath)
     const int want = std::max(1, std::min((int)MAX_PARTS, QThread::idealThreadCount() / 2));
     if(want <= 1)
         return;
+    nParts = 1 + loadCopies(libPath, "part", 1, want - 1, fnPart + 1);
+#else
+    Q_UNUSED(libPath);
+#endif
+}
+
+// v411 (from loadParts, v410): n copies of libftx in %USERPROFILE%/MicronSDR/ftx-parts,
+// libftx-<tag><first + i>-<size>-<time>.<suffix>, loaded into out[i]; the number loaded (they
+// stop at the first that fails)
+int FtUnit::loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out)
+{
+#ifndef Q_OS_MACOS
     QFileInfo src(libPath);
     if(!src.exists())
     {
@@ -395,30 +420,38 @@ void FtUnit::loadParts(const QString &libPath)
     const QString dir = QDir::homePath() + "/MicronSDR/ftx-parts";
     if(!src.exists() || !QDir().mkpath(dir))
     {
-        qWarning().noquote() << "FT: the parts of the band: no copy of" << src.filePath() << "into" << dir;
-        return;
+        qWarning().noquote() << "FT: no copy of" << src.filePath() << "into" << dir;
+        return 0;
     }
-    for(int k = 1; k < want; k++)
+    int got = 0;
+    for(int i = 0; i < n; i++)
     {
-        const QString dst = QDir(dir).filePath(QString("libftx-part%1-%2-%3.%4").arg(k).arg(src.size())
-                                               .arg(src.lastModified().toMSecsSinceEpoch()).arg(src.suffix()));
+        const QString dst = QDir(dir).filePath(QString("libftx-%1%2-%3-%4.%5").arg(QLatin1String(tag)).arg(first + i)
+                                               .arg(src.size()).arg(src.lastModified().toMSecsSinceEpoch())
+                                               .arg(src.suffix()));
         if(!QFile::exists(dst) && !QFile::copy(src.absoluteFilePath(), dst))
         {
-            qWarning().noquote() << "FT: the parts of the band: cannot copy the library to" << dst;
+            qWarning().noquote() << "FT: cannot copy the library to" << dst;
             break;
         }
         QLibrary pl(dst);
         FtxDecode f = pl.load() ? (FtxDecode)pl.resolve("ftx_decode") : 0;
         if(!f)
         {
-            qWarning().noquote() << "FT: the parts of the band:" << dst << "does not load:" << pl.errorString();
+            qWarning().noquote() << "FT:" << dst << "does not load:" << pl.errorString();
             break;
         }
-        fnPart[k] = f;
-        nParts = k + 1;
+        out[i] = f;
+        got++;
     }
+    return got;
 #else
     Q_UNUSED(libPath);
+    Q_UNUSED(tag);
+    Q_UNUSED(first);
+    Q_UNUSED(n);
+    Q_UNUSED(out);
+    return 0;
 #endif
 }
 
@@ -428,7 +461,7 @@ void FtUnit::loadParts(const QString &libPath)
 void FtUnit::decodeBands(const BandJob &j)
 {
     DecodeCtx *ctx = (DecodeCtx *)j.ctx;
-    const int parts = std::max(1, std::min(nParts, (j.nfb - j.nfa) / 400));
+    const int parts = std::max(1, std::min(j.fns ? j.nfn : nParts, (j.nfb - j.nfa) / 400));   // fns: v411
     if(parts <= 1)
     {
         decodeBand(0, 1, j);
@@ -460,7 +493,8 @@ void FtUnit::decodeBands(const BandJob &j)
 
 void FtUnit::decodeBand(int k, int parts, const BandJob &j)
 {
-    const FtxDecode fn = (k > 0 && fnPart[k]) ? fnPart[k] : fnDecode;
+    // v411: j.fns -- the copies of the WAV files, else those of the receiver
+    const FtxDecode fn = j.fns ? j.fns[k] : ((k > 0 && fnPart[k]) ? fnPart[k] : fnDecode);
     int a = j.nfa, b = j.nfb;
     if(parts > 1)
     {
@@ -687,11 +721,53 @@ void FtUnit::requestFileDecode(const QStringList &files, const QString &outPath)
     if(fileQ.isEmpty() && fileBatchFiles == 0)
         fileOut = outPath;
     fileQ.append(files);
+    // v411: the files in a thread of their own (fileLoop), started when idle
+    if(!fileBusy)
+    {
+        fileBusy = true;
+        if(fileThread)
+        {
+            fileThread->wait();             // it has ended (fileBusy false) or is just returning
+            delete fileThread;
+        }
+        fileThread = QThread::create([this]() { fileLoop(); });
+        fileThread->setStackSize(64u * 1024u * 1024u);   // as the receiver's: the decoder takes much stack
+        fileThread->start(QThread::LowPriority);
+    }
 }
 
-// v410: one file a call (the live decoding goes on between them)
+// v411: the WAV files no longer between the steps of the receiver with its library: libftx keeps
+// its state from call to call (the early decodes subtracted and taken as shown at 47 / 50, the a7
+// table of the period before), so a file between the early (11.8 s) and the full decode (14.4 s)
+// of a live period spoilt that one, and the a7 data of the next periods in any case; the receiver
+// also waited for the file (1 .. 1.5 s). Now: copies of libftx of the files' own ("file0" ..), in
+// this thread (low priority), the files one after the other
+void FtUnit::fileLoop()
+{
+    for(;;)
+    {
+        {
+            QMutexLocker l(&fileMtx);
+            if(fileQ.isEmpty() || quit.load())
+            {
+                fileBusy = false;
+                return;
+            }
+        }
+        doFileDecodes();
+    }
+}
+
+// v410: one file a call. v411: in fileLoop's thread, with fnFile
 void FtUnit::doFileDecodes()
 {
+    if(!fileLibsTried && fnDecode)
+    {
+        // the copies, as many as the parts of the receiver (at least 1); only this thread uses them
+        fileLibsTried = true;
+        nFile = loadCopies(ftxLibPath, "file", 0, std::max(1, nParts), fnFile);
+        qInfo().noquote() << "FT: WAV files:" << nFile << "copy(ies) of libftx of their own";
+    }
     QString path, out;
     {
         QMutexLocker l(&fileMtx);
@@ -711,7 +787,7 @@ void FtUnit::doFileDecodes()
         ts << "# MicronSDR FTX: WAV files decoded, " << modeName(mode) << ", depth " << s.depth
            << ", AP " << (s.ap && !s.mycall.isEmpty() ? "on" : "off") << ", early "
            << (mode == FT8 && s.early && s.depth >= 2 ? "on" : "off") << ", "
-           << std::max(1, std::min(nParts, (s.nfb - s.nfa) / 400)) << " part(s) of the band at the same time"
+           << std::max(1, std::min(nFile, (s.nfb - s.nfa) / 400)) << " part(s) of the band at the same time"
            << ", " << s.nfa << " .. " << s.nfb << " Hz\n"
            << "# the lines: UTC, dB, DT, Hz, the message; 'e' = from the early decode\n";
     QString error;
@@ -721,6 +797,8 @@ void FtUnit::doFileDecodes()
     int earlyMs = -1, fullMs = 0;
     if(!fnDecode)
         error = "libftx.dll is not loaded";
+    else if(nFile < 1)
+        error = "no copy of libftx of its own for the files (the receiver's would be disturbed)";   // v411
     else if(readWav12k(path, x, &error))
     {
         // the time of the period from the name (WSJT-X / MSHV: yymmdd_hhmmss), else 000000
@@ -748,6 +826,8 @@ void FtUnit::doFileDecodes()
         job.my = my.constData();
         job.his = his.constData();
         job.grid = hg.constData();
+        job.fns = fnFile;                   // v411: the copies of the files
+        job.nfn = nFile;
         if(mode == FT8 && s.early && s.depth >= 2 && wavToDecoder(x, 41 * 3456, b16))
         {
             DecodeCtx ctx { &early };
@@ -962,6 +1042,9 @@ void FtUnit::run()
     // signals (2 kHz: 60 degrees) about once a symbol -- 3 .. 7 dB of SNR lost (more at the higher
     // audio frequencies) and a third of the decodes (a WAV of MSHV by TCI: 65, the own one 38)
     double baseUse = NAN;
+    // v411: the period whose last samples are dropped after the time base went back at a period
+    // start (-1: none), see below
+    long long dropP = -1;
     long long k48 = 0;                           // 48 kHz samples taken from the ring
     long long stamp0 = 0;                        // stampSamples when the ring was emptied
     Settings s;
@@ -975,7 +1058,7 @@ void FtUnit::run()
     {
         msleep(15);
         doEncodes();
-        doFileDecodes();                // v410: WAV files, one a step
+        // v411: the WAV files no longer here (fileLoop: a thread and copies of libftx of their own)
         if(!active.load())
         {
             wasActive = false;
@@ -988,6 +1071,7 @@ void FtUnit::run()
             epoch0 = NAN;
             baseUse = NAN;                  // v410
             curP = -1;
+            dropP = -1;                     // v411
             decodedP = true;
             std::fill(x1i.begin(), x1i.end(), 0.0f);
             std::fill(x1q.begin(), x1q.end(), 0.0f);
@@ -1007,6 +1091,7 @@ void FtUnit::run()
             if(s.mode != oldMode)
             {
                 curP = -1;
+                dropP = -1;                     // v411
                 decodedP = true;
                 lastDecMs = -1;
             }
@@ -1030,6 +1115,7 @@ void FtUnit::run()
                 autoGood.store(a);
                 noDec = searchStep = 0;
                 curP = -1;
+                dropP = -1;                     // v411
             }
         }
         const int P = periodMs(s.mode);
@@ -1085,7 +1171,10 @@ void FtUnit::run()
         // of more than 50 ms (a clock reset, Time corr. changed, a search step)
         const double baseNow = epoch0 + s.timeOffsetMs + (s.autoTime ? autoNow : 0) - groupDelayMs;
         if(std::isnan(baseUse) || fabs(baseNow - baseUse) > 50.0)
+        {
             baseUse = baseNow;
+            dropP = -1;                     // v411
+        }
         for(int i = 0; i < nIq; i++)
         {
             x1i[p1] = x1i[p1 + n1] = chunk[4 * i];
@@ -1122,17 +1211,23 @@ void FtUnit::run()
             long long p = (long long)floor(t / P);
             if(p != curP && baseUse != baseNow)
             {
-                // a new period: the time base of now from here on (not if that puts the sample
-                // back into the period before)
-                const double t2 = baseNow + kNow / 48.0;
-                const long long p2 = (long long)floor(t2 / P);
-                if(p2 != curP)
-                {
-                    baseUse = baseNow;
-                    t = t2;
-                    p = p2;
-                }
+                // a new period: the time base of now from here on. v411: always -- v410 did not
+                // when that put the sample back into the period before, and with the clock of the
+                // receiver a little faster than the one of the PC (262 ppm seen: 4 ms a period)
+                // the new base is always a little earlier: never taken, the difference grew to
+                // 50 ms and was taken at once in the middle of a period (a jump of a third of an
+                // FT8 symbol: most decodes of that period lost, every ~3 minutes). The samples
+                // that fall back into the period before (its last few ms, after its decode) are
+                // dropped
+                baseUse = baseNow;
+                t = baseNow + kNow / 48.0;
+                p = (long long)floor(t / P);
+                if(p == curP)
+                    dropP = curP;
             }
+            const bool drop = (dropP >= 0 && p == dropP);   // v411
+            if(!drop)
+                dropP = -1;
             if(specOn.load(std::memory_order_relaxed) && spec.push(a, specOut))
                 specLine(specOut, (qint64)t);
             if(p != curP)
@@ -1150,7 +1245,7 @@ void FtUnit::run()
                 emit periodStarted(curP * P, s.mode);
             }
             const int pos = (int)((t - (double)curP * P) * 12.0);
-            if(pos >= 0 && pos < N)
+            if(!drop && pos >= 0 && pos < N)
             {
                 pbuf[pos] = a;
                 // the receiver audio: no stage 2, so (n2 - 1) / 2 samples later in the period
@@ -1480,6 +1575,7 @@ void FtUnit::run()
                         autoNow = next;
                         autoOff.store(next);
                         curP = -1;              // the samples to their new periods
+                        dropP = -1;                     // v411
                     }
                 }
             }

@@ -93,7 +93,8 @@ public:
     bool js8Encode(int submode, int bits, const QString &frame, int *tones79) const;
     void setSettings(const Settings &s);
     Settings settings();
-    // v410: WAV files decoded in the worker thread, one between the live steps, in the order
+    // v410: WAV files decoded in the worker thread, one between the live steps (v411: in a thread
+    // of their own, with copies of libftx of their own), in the order
     // given, with the settings of now (FT8 or FT4) and as a period of the receiver: the level as
     // there, the early decode (FT8, when on), the parts of the band; 12 / 24 / 48 kHz, 16 / 24 /
     // 32-bit PCM or float, the first channel. The decodes are appended to outPath (text);
@@ -234,8 +235,13 @@ private:
         int zs[2] = { 0, 0 };           // the nzhsym of the calls, in order (41; 47 + 50; 50)
         const char *my = nullptr, *his = nullptr, *grid = nullptr;
         void *ctx = nullptr;            // DecodeCtx
+        // v411: the copies to decode with (the WAV files); nullptr: fnPart
+        const FtxDecode *fns = nullptr;
+        int nfn = 0;
     };
     void loadParts(const QString &libPath);
+    int loadCopies(const QString &libPath, const char *tag, int first, int n, FtxDecode *out);   // v411
+    QString ftxLibPath;
     void decodeBands(const BandJob &j);
     void decodeBand(int k, int parts, const BandJob &j);
     typedef void (*WsprCallback)(void *, float, float, double, float, int, const char *);
@@ -258,6 +264,13 @@ private:
     QString fileOut;
     int fileBatchFiles = 0, fileBatchDecodes = 0, fileBatchMs = 0;
     void doFileDecodes();
+    // v411: the files in a thread of their own, with copies of libftx of their own
+    bool fileBusy = false;              // fileMtx
+    QThread *fileThread = nullptr;      // fileMtx
+    FtxDecode fnFile[MAX_PARTS] = { 0, 0, 0, 0 };   // the file thread only
+    int nFile = 0;
+    bool fileLibsTried = false;
+    void fileLoop();
     static void onDecodeWspr(void *user, float snr, float dt, double freqMHz, float audioHz, int drift, const char *msg);
     QString err;
     typedef void (*Js8Callback)(void *, int, float, float, const char *, int, float, int);

@@ -1019,6 +1019,23 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
     of the FT window (FT/TimeOffsetMs, FT/AutoTime, FT/AutoOffsetGoodMs); the JS8 window takes
     its own of old only while the FT window has none, and deletes them.
   FtUnit.h/.cpp, FtPanel.h/.cpp, Js8Panel.h/.cpp. Before it: design_backup/v409.
+  v411: FTX (as AetherSDR build 1159).
+  - The time of the samples: v410 took the new time base at a period start only when it did not
+    put the sample back into the period before. With the clock of the receiver a little faster
+    than the one of the PC the new base is always a little earlier (262 ppm seen: 4 ms a
+    period): never taken, the difference grew to 50 ms and was taken at once in the middle of a
+    period - a jump of a third of an FT8 symbol, most decodes of that period lost, about every
+    3 minutes. Now taken at every period start; the samples that fall back into the period
+    before (its last few ms, after its decode) are dropped.
+  - Decode WAV... no longer disturbs the live reception: the files were decoded by the same
+    library in the thread of the receiver, between its steps, and libftx keeps its state from
+    call to call (the early decodes, subtracted and taken as shown at 14.4 s; the a7 table of the
+    period before) - a file between the early (11.8 s) and the full decode spoilt the full one,
+    and the a7 data in any case; the receiver also waited 1 - 1.5 s for each file. Now the files
+    have a thread of their own (low priority) and copies of libftx.dll of their own
+    (MicronSDR\ftx-parts\libftx-fileK-..., as many as the parts of the receiver, made at the
+    first file).
+  FtUnit.h/.cpp. Before it: design_backup/v410.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
