@@ -150,7 +150,7 @@ Js8Panel::Js8Panel(FtUnit *u, QWidget *parent)
     g->addLayout(hr, 1, 1);
     g->addWidget(new QLabel("Time corr., ms:"), 1, 2);
     sbOffset = new QSpinBox;
-    sbOffset->setRange(-10000, 10000);
+    sbOffset->setRange(-30000, 30000);   // v408: (with auto on: typed + automatic shown)
     sbOffset->setSingleStep(10);
     sbOffset->setToolTip("Added to the time of the received samples; set it so that DT of the stations is about 0");
     g->addWidget(sbOffset, 1, 3);
@@ -198,9 +198,18 @@ Js8Panel::Js8Panel(FtUnit *u, QWidget *parent)
         leCall->setCursorPosition(c);
     });
     connect(chbPsk, &QCheckBox::toggled, this, &Js8Panel::applySettings);
-    connect(chbAutoT, &QCheckBox::toggled, this, &Js8Panel::applySettings);
-    for(QSpinBox *s : { sbFa, sbFb, sbOffset })
+    connect(chbAutoT, &QCheckBox::toggled, this, [this]() { offsetUi(); applySettings(); });
+    for(QSpinBox *s : { sbFa, sbFb })
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &Js8Panel::applySettings);
+    // v408: the field is the typed correction while auto is off; with auto on it shows the
+    // correction in use (typed + automatic), disabled
+    connect(sbOffset, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int v) {
+        if(!chbAutoT->isChecked())
+        {
+            manualOffset = v;
+            applySettings();
+        }
+    });
 
     // band activity, the messages, the stations
     QSplitter *sp = new QSplitter(Qt::Vertical);
@@ -366,7 +375,8 @@ void Js8Panel::loadSettings()
     leRig->setText(st.value("Rig", "SDR Micron (N7DDC)").toString());
     sbFa->setValue(st.value("Fa", 200).toInt());
     sbFb->setValue(st.value("Fb", 3500).toInt());
-    sbOffset->setValue(st.value("TimeOffsetMs", 0).toInt());
+    manualOffset = st.value("TimeOffsetMs", 0).toInt();
+    sbOffset->setValue(manualOffset);
     chbAutoT->setChecked(st.value("AutoTime", true).toBool());
     // the time correction: the one found in the FT window until JS8 has its own (the same clock)
     autoSaved = st.contains("AutoOffsetGoodMs") ? st.value("AutoOffsetGoodMs", 0).toInt()
@@ -412,7 +422,7 @@ void Js8Panel::saveSettings()
     st.setValue("Rig", leRig->text().trimmed());
     st.setValue("Fa", sbFa->value());
     st.setValue("Fb", sbFb->value());
-    st.setValue("TimeOffsetMs", sbOffset->value());
+    st.setValue("TimeOffsetMs", manualOffset);
     st.setValue("AutoTime", chbAutoT->isChecked());
     st.setValue("AutoOffsetGoodMs", autoSaved);
     st.setValue("PskReporter", chbPsk->isChecked());
@@ -484,7 +494,7 @@ void Js8Panel::applySettings()
     s.nfb = qMax(sbFa->value() + 200, sbFb->value());
     s.nfqso = rxFreq;
     s.mycall = leCall->text().trimmed().toUpper();
-    s.timeOffsetMs = sbOffset->value();
+    s.timeOffsetMs = manualOffset;
     s.autoTime = chbAutoT->isChecked();
     s.early = chbEarly->isChecked();
     unit->setSettings(s);
@@ -603,7 +613,9 @@ void Js8Panel::onTick()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     lbUtc->setText(QDateTime::fromMSecsSinceEpoch(now, QTimeZone::utc()).toString("HH:mm:ss"));
     const int P = FtUnit::periodMs(curMode);
-    const int corr = sbOffset->value() + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    const int corr = manualOffset + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    if(chbAutoT->isChecked())
+        offsetUi();                     // v408: the correction in use, as it changes
     pbPeriod->setValue((int)(((now + corr) % P + P) % P * 1000 / P));
     QString lv = QString("In %1 dBFS").arg(unit->levelDb(), 0, 'f', 0);
     if(chbAutoT->isChecked())
@@ -918,4 +930,25 @@ void Js8Panel::refreshStations()
         twSta->setItem(r, 7, tl);
     }
     twSta->setSortingEnabled(true);
+}
+
+// v408: the time correction field - auto off: the typed correction, to edit; auto on: disabled,
+// the correction in use (typed + automatic; the tool tip says when it searches)
+void Js8Panel::offsetUi()
+{
+    const bool a = chbAutoT->isChecked();
+    const int v = a ? manualOffset + unit->autoOffsetMs() : manualOffset;
+    if(sbOffset->isEnabled() == a)
+        sbOffset->setEnabled(!a);
+    if(sbOffset->value() != v)
+    {
+        QSignalBlocker b(sbOffset);
+        sbOffset->setValue(v);
+    }
+    const QString tip = a ? QString("The time correction in use, found by the program (Auto time correction)%1;\n"
+                                    "typed by hand: %2 ms. Auto time correction off: the typed one, to edit")
+                                .arg(unit->autoSearching() ? QString(" - searching now") : QString()).arg(manualOffset)
+                          : QString("Added to the time of the received samples; set it so that DT of the stations is about 0");
+    if(sbOffset->toolTip() != tip)
+        sbOffset->setToolTip(tip);
 }

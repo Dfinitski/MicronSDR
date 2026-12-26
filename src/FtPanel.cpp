@@ -188,7 +188,7 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     g->addLayout(hr, 2, 1);
     g->addWidget(new QLabel("Time corr., ms:"), 2, 2);
     sbOffset = new QSpinBox;
-    sbOffset->setRange(-10000, 10000);
+    sbOffset->setRange(-30000, 30000);   // v408: (with auto on: typed + automatic shown)
     sbOffset->setSingleStep(10);
     sbOffset->setToolTip("Added to the time of the received samples: the delay of the device and of\n"
                          "the program; set it so that DT of the stations is about 0");
@@ -299,13 +299,22 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     connect(cbDepth, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &FtPanel::applySettings);
     connect(chbAp, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(chbPsk, &QCheckBox::toggled, this, &FtPanel::applySettings);
-    connect(chbAutoT, &QCheckBox::toggled, this, &FtPanel::applySettings);
+    connect(chbAutoT, &QCheckBox::toggled, this, [this]() { offsetUi(); applySettings(); });
     connect(chbEarly, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(chbMtd, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(sbMtdThr, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
     connect(chbMiles, &QCheckBox::toggled, this, [this]() { distUnitsUi(); });
-    for(QSpinBox *s : { sbFa, sbFb, sbOffset })
+    for(QSpinBox *s : { sbFa, sbFb })
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
+    // v408: the field is the typed correction while auto is off; with auto on it shows the
+    // correction in use (typed + automatic), disabled
+    connect(sbOffset, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int v) {
+        if(!chbAutoT->isChecked())
+        {
+            manualOffset = v;
+            applySettings();
+        }
+    });
 
     // band activity (the stations heard are not shown: kept for the PSK Reporter spots)
     twAct = new QTableWidget(0, 9);
@@ -482,7 +491,8 @@ void FtPanel::loadSettings()
     chbAp->setChecked(st.value("AP", true).toBool());
     sbFa->setValue(st.value("Fa", 200).toInt());
     sbFb->setValue(st.value("Fb", 3500).toInt());
-    sbOffset->setValue(st.value("TimeOffsetMs", 0).toInt());
+    manualOffset = st.value("TimeOffsetMs", 0).toInt();
+    sbOffset->setValue(manualOffset);
     chbPsk->setChecked(st.value("PskReporter", false).toBool());
     chbWsprNet->setChecked(st.value("WsprNet", false).toBool());
     leQrzKey->setText(st.value("QrzApiKey", "").toString());
@@ -559,7 +569,7 @@ void FtPanel::saveSettings()
     st.setValue("AP", chbAp->isChecked());
     st.setValue("Fa", sbFa->value());
     st.setValue("Fb", sbFb->value());
-    st.setValue("TimeOffsetMs", sbOffset->value());
+    st.setValue("TimeOffsetMs", manualOffset);
     st.setValue("PskReporter", chbPsk->isChecked());
     st.setValue("WsprNet", chbWsprNet->isChecked());
     st.setValue("QrzApiKey", leQrzKey->text().trimmed());
@@ -596,7 +606,7 @@ void FtPanel::applySettings()
     s.nfb = qMax(sbFa->value() + 200, sbFb->value());
     s.nfqso = rxFreq;
     s.mycall = leCall->text().trimmed().toUpper();
-    s.timeOffsetMs = sbOffset->value();
+    s.timeOffsetMs = manualOffset;
     s.autoTime = chbAutoT->isChecked();
     s.early = chbEarly->isChecked();
     s.mtd = chbMtd->isChecked();
@@ -835,7 +845,9 @@ void FtPanel::onTick()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     lbUtc->setText(QDateTime::fromMSecsSinceEpoch(now, QTimeZone::utc()).toString("HH:mm:ss"));
     const int P = FtUnit::periodMs(curMode);
-    const int corr = sbOffset->value() + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    const int corr = manualOffset + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    if(chbAutoT->isChecked())
+        offsetUi();                     // v408: the correction in use, as it changes
     pbPeriod->setValue((int)(((now + corr) % P + P) % P * 1000 / P));
     QString lv = unit->levelDb() > -199.0f
                  ? QString("In %1 dBFS, pk %2").arg(unit->levelDb(), 0, 'f', 0).arg(unit->peakDb(), 0, 'f', 0)
@@ -1324,4 +1336,26 @@ bool FtPanel::eventFilter(QObject *o, QEvent *e)
     if(o == twAct->viewport() && e->type() == QEvent::Resize)
         QTimer::singleShot(0, this, [this]() { fitColumns(); });
     return QWidget::eventFilter(o, e);
+}
+
+// v408: the time correction field - auto off: the typed correction, to edit; auto on: disabled,
+// the correction in use (typed + automatic; the tool tip says when it searches)
+void FtPanel::offsetUi()
+{
+    const bool a = chbAutoT->isChecked();
+    const int v = a ? manualOffset + unit->autoOffsetMs() : manualOffset;
+    if(sbOffset->isEnabled() == a)
+        sbOffset->setEnabled(!a);
+    if(sbOffset->value() != v)
+    {
+        QSignalBlocker b(sbOffset);
+        sbOffset->setValue(v);
+    }
+    const QString tip = a ? QString("The time correction in use, found by the program (Auto time correction)%1;\n"
+                                    "typed by hand: %2 ms. Auto time correction off: the typed one, to edit")
+                                .arg(unit->autoSearching() ? QString(" - searching now") : QString()).arg(manualOffset)
+                          : QString("Added to the time of the received samples: the delay of the device and of\n"
+                                    "the program; set it so that DT of the stations is about 0");
+    if(sbOffset->toolTip() != tip)
+        sbOffset->setToolTip(tip);
 }

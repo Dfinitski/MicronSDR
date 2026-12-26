@@ -118,6 +118,8 @@ private:
     qint64 dial;
     bool running;
     int rxFreq, txFreq;
+    int manualOffset = 0;              // v408: the time correction typed (ms), shown while auto is off
+    void offsetUi();                   // v408: auto on - the field disabled, the correction in use shown
     int autoSaved;                     // the automatic time correction saved (ms)
 
     QButtonGroup *bgMode;

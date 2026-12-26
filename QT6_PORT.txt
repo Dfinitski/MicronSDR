@@ -976,6 +976,10 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   decode), Halt Tx, Free Text (Tx5), Location (my locator for the session), Highlight Callsign,
   Replay, Clear, Configure, Close. Settings: "WSJT-X UDP:" host / port (127.0.0.1:2237, on),
   "Accept UDP requests" (off). Before it: design_backup/v406.
+  v408: the time correction field (FT and JS8 windows): with "Auto time correction" on it is
+  disabled and shows the correction in use (typed + automatic, as it changes; the tool tip says
+  when it searches and what was typed); off: the typed one, to edit, as before. The typed value
+  is kept apart (manualOffset) and saved as before (TimeOffsetMs). Before it: design_backup/v407.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
