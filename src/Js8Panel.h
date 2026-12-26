@@ -131,8 +131,10 @@ private:
     qint64 dial;
     bool running;
     int rxFreq;
-    int manualOffset = 0;              // v408: the time correction typed (ms), shown while auto is off
     void offsetUi();                   // v408: auto on - the field disabled, the correction in use shown
+    // v410: the time correction is the unit's (FtUnit::setTimeCorr), one for all the modes and
+    // windows; syncTimeUi() when it changes (here or in the FT window)
+    void syncTimeUi();
     int autoSaved;
 
     QButtonGroup *bgMode;

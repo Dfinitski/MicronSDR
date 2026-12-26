@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QRegularExpression>
 #include <QDebug>
+#include <QSignalBlocker>
 #include <cmath>
 #include <algorithm>
 #include <QTimeZone>
@@ -198,7 +199,13 @@ Js8Panel::Js8Panel(FtUnit *u, QWidget *parent)
         leCall->setCursorPosition(c);
     });
     connect(chbPsk, &QCheckBox::toggled, this, &Js8Panel::applySettings);
-    connect(chbAutoT, &QCheckBox::toggled, this, [this]() { offsetUi(); applySettings(); });
+    // v410: into the unit, for all the modes (the FT window follows)
+    connect(chbAutoT, &QCheckBox::toggled, this, [this](bool on) {
+        unit->setTimeCorr(unit->manualTimeMs(), on);
+        offsetUi();
+        applySettings();
+    });
+    connect(unit, &FtUnit::timeCorrChanged, this, &Js8Panel::syncTimeUi);
     for(QSpinBox *s : { sbFa, sbFb })
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &Js8Panel::applySettings);
     // v408: the field is the typed correction while auto is off; with auto on it shows the
@@ -206,7 +213,7 @@ Js8Panel::Js8Panel(FtUnit *u, QWidget *parent)
     connect(sbOffset, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int v) {
         if(!chbAutoT->isChecked())
         {
-            manualOffset = v;
+            unit->setTimeCorr(v, false);    // v410: the unit's, for all the modes
             applySettings();
         }
     });
@@ -360,7 +367,11 @@ Js8Panel::~Js8Panel()
 void Js8Panel::loadSettings()
 {
     QSettings st(QDir::homePath() + "/MicronSDR/Options.ini", QSettings::IniFormat);
-    const int ftAuto = st.value("FT/AutoOffsetGoodMs", 0).toInt();
+    // v410: the time correction is one for all the modes, under the FT window's keys; the JS8
+    // window's own of old only while the FT window has none
+    const int tcMan = st.value("FT/TimeOffsetMs", st.value("JS8/TimeOffsetMs", 0)).toInt();
+    const bool tcAuto = st.value("FT/AutoTime", st.value("JS8/AutoTime", true)).toBool();
+    const int tcSavedMs = st.value("FT/AutoOffsetGoodMs", st.value("JS8/AutoOffsetGoodMs", 0)).toInt();
     st.beginGroup("JS8");
     int m = st.value("Mode", FtUnit::JS8N).toInt();
     if(m != FtUnit::JS8N && m != FtUnit::JS8F && m != FtUnit::JS8T && m != FtUnit::JS8S)
@@ -375,12 +386,9 @@ void Js8Panel::loadSettings()
     leRig->setText(st.value("Rig", "SDR Micron (N7DDC)").toString());
     sbFa->setValue(st.value("Fa", 200).toInt());
     sbFb->setValue(st.value("Fb", 3500).toInt());
-    manualOffset = st.value("TimeOffsetMs", 0).toInt();
-    sbOffset->setValue(manualOffset);
-    chbAutoT->setChecked(st.value("AutoTime", true).toBool());
-    // the time correction: the one found in the FT window until JS8 has its own (the same clock)
-    autoSaved = st.contains("AutoOffsetGoodMs") ? st.value("AutoOffsetGoodMs", 0).toInt()
-                                            : ftAuto;
+    unit->setTimeCorr(tcMan, tcAuto);   // v410
+    unit->setSavedAutoMs(tcSavedMs);
+    syncTimeUi();
     chbPsk->setChecked(st.value("PskReporter", false).toBool());
     chbHb->setChecked(st.value("ShowHB", false).toBool());
     chbEarly->setChecked(st.value("EarlyDecode", true).toBool());
@@ -422,9 +430,10 @@ void Js8Panel::saveSettings()
     st.setValue("Rig", leRig->text().trimmed());
     st.setValue("Fa", sbFa->value());
     st.setValue("Fb", sbFb->value());
-    st.setValue("TimeOffsetMs", manualOffset);
-    st.setValue("AutoTime", chbAutoT->isChecked());
-    st.setValue("AutoOffsetGoodMs", autoSaved);
+    // v410: the time correction under the FT window's keys (one for all the modes)
+    st.remove("TimeOffsetMs");
+    st.remove("AutoTime");
+    st.remove("AutoOffsetGoodMs");
     st.setValue("PskReporter", chbPsk->isChecked());
     st.setValue("ShowHB", chbHb->isChecked());
     st.setValue("EarlyDecode", chbEarly->isChecked());
@@ -435,6 +444,9 @@ void Js8Panel::saveSettings()
         st.setValue("WindowGeometry", winGeom);
     saveTxSettings(st);
     st.endGroup();
+    st.setValue("FT/TimeOffsetMs", unit->manualTimeMs());          // v410
+    st.setValue("FT/AutoTime", unit->autoTimeOn());
+    st.setValue("FT/AutoOffsetGoodMs", unit->savedAutoMs());
 }
 
 void Js8Panel::showWindow(const QRect &mainGeom)
@@ -494,8 +506,8 @@ void Js8Panel::applySettings()
     s.nfb = qMax(sbFa->value() + 200, sbFb->value());
     s.nfqso = rxFreq;
     s.mycall = leCall->text().trimmed().toUpper();
-    s.timeOffsetMs = manualOffset;
-    s.autoTime = chbAutoT->isChecked();
+    s.timeOffsetMs = unit->manualTimeMs();  // v410: one for all the modes
+    s.autoTime = unit->autoTimeOn();
     s.early = chbEarly->isChecked();
     unit->setSettings(s);
     lbRx->setText(QString("RX %1 Hz").arg(rxFreq));
@@ -585,7 +597,7 @@ void Js8Panel::setDialShown(qint64 hz)
 void Js8Panel::start()
 {
     running = true;
-    unit->setAutoOffset(autoSaved);
+    unit->setAutoOffset(unit->savedAutoMs());   // v410: one for all the modes
     applySettings();
     unit->setActive(true);
     tuneBand();
@@ -598,7 +610,7 @@ void Js8Panel::start()
 void Js8Panel::stop()
 {
     if(running)
-        autoSaved = unit->autoGoodMs();
+        unit->setSavedAutoMs(unit->autoGoodMs());   // v410
     running = false;
     haltTx();                           // (MOX off)
     txTick->stop();
@@ -613,7 +625,7 @@ void Js8Panel::onTick()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     lbUtc->setText(QDateTime::fromMSecsSinceEpoch(now, QTimeZone::utc()).toString("HH:mm:ss"));
     const int P = FtUnit::periodMs(curMode);
-    const int corr = manualOffset + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    const int corr = unit->manualTimeMs() + (unit->autoTimeOn() ? unit->autoOffsetMs() : 0);
     if(chbAutoT->isChecked())
         offsetUi();                     // v408: the correction in use, as it changes
     pbPeriod->setValue((int)(((now + corr) % P + P) % P * 1000 / P));
@@ -934,9 +946,21 @@ void Js8Panel::refreshStations()
 
 // v408: the time correction field - auto off: the typed correction, to edit; auto on: disabled,
 // the correction in use (typed + automatic; the tool tip says when it searches)
+// v410: the time correction changed (here or in the FT window)
+void Js8Panel::syncTimeUi()
+{
+    {
+        QSignalBlocker b(chbAutoT);
+        chbAutoT->setChecked(unit->autoTimeOn());
+    }
+    offsetUi();
+    applySettings();
+}
+
 void Js8Panel::offsetUi()
 {
     const bool a = chbAutoT->isChecked();
+    const int manualOffset = unit->manualTimeMs();     // v410: the unit's
     const int v = a ? manualOffset + unit->autoOffsetMs() : manualOffset;
     if(sbOffset->isEnabled() == a)
         sbOffset->setEnabled(!a);

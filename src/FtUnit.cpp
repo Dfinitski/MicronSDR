@@ -13,6 +13,12 @@
 #include <algorithm>
 #include <QTimeZone>
 #include <QSet>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QTextStream>
+#include <QStandardPaths>
+#include <QMutexLocker>
+#include <vector>
 
 namespace {
 
@@ -137,7 +143,171 @@ struct DecodeCtx
     qint64 periodMs = 0;
     int mode = 0;
     bool early = false;
+    // v410: the parts of the band at the same time -- the list behind a lock, a message (found
+    // by two parts in their overlap) once
+    QMutex *lock = nullptr;
+    QSet<QString> *seen = nullptr;
 };
+
+// v410: the gain of the decoder input (float -> int16). FT8 / FT4: the median of the rms of
+// 50 ms blocks to 1000 (was 50), the peak kept below 24000, rounded. At 50 the noise between the
+// signals of a busy band lay a few counts above the 16-bit steps: a WAV of MSHV gave 65 decodes
+// at 50, 66 at 200, 67 at 1000 and 3000 and at its own level. Never below the old gain; JS8 and
+// WSPR as before (50, truncated)
+double ftxInputGain(double med, double peak, bool ftx)
+{
+    const double g0 = 50.0 / std::max(1e-12, med);
+    if(!ftx)
+        return g0;
+    double g = 1000.0 / std::max(1e-12, med);
+    if(peak > 0.0)
+        g = std::min(g, 24000.0 / peak);
+    return std::max(g, g0);
+}
+
+short ftxToShort(double v, bool ftx)
+{
+    v = std::max(-32767.0, std::min(32767.0, v));
+    return ftx ? (short)lround(v) : (short)v;
+}
+
+// v410: a WAV file -> 12 kHz mono float (the int16 scale), the first channel. PCM 16 / 24 / 32
+// bit or float 32, WAVE_FORMAT_EXTENSIBLE too; 12000, 24000 or 48000 Hz (24 / 48 kHz: the low
+// pass and every 2nd / 4th sample)
+quint32 wavLe(const QByteArray &d, int at, int bytes)
+{
+    quint32 v = 0;
+    for(int i = bytes - 1; i >= 0; i--)
+        v = (v << 8) | (quint8)d[at + i];
+    return v;
+}
+
+bool readWav12k(const QString &path, std::vector<float> &out, QString *err)
+{
+    out.clear();
+    QFile f(path);
+    if(!f.open(QIODevice::ReadOnly))
+    {
+        *err = "cannot open: " + f.errorString();
+        return false;
+    }
+    const QByteArray d = f.readAll();
+    if(d.size() < 12 || d.left(4) != "RIFF" || d.mid(8, 4) != "WAVE")
+    {
+        *err = "not a WAV file";
+        return false;
+    }
+    int tag = 0, ch = 0, bits = 0, dataAt = -1, dataLen = 0;
+    quint32 rate = 0;
+    int pos = 12;
+    while(pos + 8 <= d.size())
+    {
+        const QByteArray id = d.mid(pos, 4);
+        const qint64 len = wavLe(d, pos + 4, 4);
+        const int body = pos + 8;
+        if(id == "fmt " && len >= 16 && body + 16 <= d.size())
+        {
+            tag = (int)wavLe(d, body, 2);
+            ch = (int)wavLe(d, body + 2, 2);
+            rate = wavLe(d, body + 4, 4);
+            bits = (int)wavLe(d, body + 14, 2);
+            if(tag == 0xFFFE && len >= 40 && body + 26 <= d.size())
+                tag = (int)wavLe(d, body + 24, 2);      // WAVE_FORMAT_EXTENSIBLE: the sub format
+        }
+        else if(id == "data")
+        {
+            dataAt = body;
+            dataLen = (int)std::min<qint64>(len, d.size() - body);
+            break;
+        }
+        pos = (int)std::min<qint64>((qint64)body + len + (len & 1), d.size());
+    }
+    if(dataAt < 0 || ch < 1)
+    {
+        *err = "no audio in the file";
+        return false;
+    }
+    const bool pcm = (tag == 1 && (bits == 16 || bits == 24 || bits == 32));
+    const bool flt = (tag == 3 && bits == 32);
+    if(!pcm && !flt)
+    {
+        *err = QString("format %1, %2 bit: PCM 16 / 24 / 32 bit or float 32 expected").arg(tag).arg(bits);
+        return false;
+    }
+    if(rate != 12000 && rate != 24000 && rate != 48000)
+    {
+        *err = QString("%1 Hz: 12000, 24000 or 48000 Hz expected").arg(rate);
+        return false;
+    }
+    const int bps = bits / 8, frame = bps * ch;
+    const int n = dataLen / frame;
+    std::vector<float> x((size_t)n);
+    for(int i = 0; i < n; i++)
+    {
+        const int at = dataAt + i * frame;
+        if(flt)
+        {
+            const quint32 u = wavLe(d, at, 4);
+            float v;
+            memcpy(&v, &u, 4);
+            x[(size_t)i] = v * 32768.0f;
+        }
+        else if(bits == 16)
+            x[(size_t)i] = (float)(qint16)wavLe(d, at, 2);
+        else if(bits == 24)
+            x[(size_t)i] = (float)((qint32)(wavLe(d, at, 3) << 8) >> 8) / 256.0f;
+        else
+            x[(size_t)i] = (float)((double)(qint32)wavLe(d, at, 4) / 65536.0);
+    }
+    const int D = (int)(rate / 12000);
+    if(D == 1)
+    {
+        out.swap(x);
+        return true;
+    }
+    const std::vector<float> h = lowpass(127, 5600.0 / (double)rate);
+    const int nh = (int)h.size();
+    out.resize((size_t)(n / D));
+    for(int k = 0; k < n / D; k++)
+    {
+        const int c = k * D;                     // the filter centred on the sample (no delay)
+        double acc = 0.0;
+        for(int t = 0; t < nh; t++)
+        {
+            const int j = c + t - (nh - 1) / 2;
+            if(j >= 0 && j < n)
+                acc += h[(size_t)t] * x[(size_t)j];
+        }
+        out[(size_t)k] = (float)acc;
+    }
+    return true;
+}
+
+// v410: x[0 .. upto) to int16 as a period of the receiver (FT8 / FT4: ftxInputGain), zeros
+// after upto; false: too little audio
+bool wavToDecoder(const std::vector<float> &x, int upto, std::vector<short> &b16)
+{
+    upto = std::min(upto, (int)std::min(x.size(), b16.size()));
+    std::vector<double> blk;
+    for(int b = 0; b + 600 <= upto; b += 600)
+    {
+        double e = 0.0;
+        for(int q = 0; q < 600; q++)
+            e += (double)x[(size_t)(b + q)] * x[(size_t)(b + q)];
+        blk.push_back(sqrt(e / 600.0));
+    }
+    std::fill(b16.begin(), b16.end(), (short)0);
+    if(blk.size() < 10)
+        return false;
+    std::nth_element(blk.begin(), blk.begin() + blk.size() / 2, blk.end());
+    double pk = 0.0;
+    for(int q = 0; q < upto; q++)
+        pk = std::max(pk, (double)fabs(x[(size_t)q]));
+    const double g = ftxInputGain(blk[blk.size() / 2], pk, true);
+    for(int q = 0; q < upto; q++)
+        b16[(size_t)q] = ftxToShort(x[(size_t)q] * g, true);
+    return true;
+}
 
 } // namespace
 
@@ -190,20 +360,131 @@ bool FtUnit::load()
     fnWspr = (WsprDecode)lib.resolve("wspr_decode");    // 1.10 on
     fnEncode = (FtxEncode)lib.resolve("ftx_encode");    // 1.20 on
     fnWsprEnc = (WsprEncode)lib.resolve("wspr_encode");
-    // 1.30 on: the multithreaded FT8 decoder; its callsign data base (ALLCALL7.TXT) next to the program
-    fnMtd = (FtxDecodeMtd)lib.resolve("ftx_decode_mtd");
-    fnMtdThreads = (FtxMtdThreads)lib.resolve("ftx_mtd_threads");
-    FtxSetDataDir setDir = (FtxSetDataDir)lib.resolve("ftx_set_data_dir");
-    if(setDir)
-        setDir(QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toLocal8Bit().constData());
-    if(fnMtd && !QFile::exists(QCoreApplication::applicationDirPath() + "/ALLCALL7.TXT"))
-        qWarning() << "FT: no ALLCALL7.TXT next to the program: the multithreaded FT8 decoder checks less";
+    // v410: the parts of the band (copies of the library), instead of the MTD
+    loadParts(lib.fileName());
     qDebug() << "FT: libftx" << ver() << "loaded" << (fnWspr ? "(WSPR)" : "(no WSPR: an old one)")
              << (fnEncode ? "(TX)" : "(no TX: older than 1.20)")
-             << (fnMtd ? QString("(MTD, %1 threads auto)").arg(fnMtdThreads ? fnMtdThreads(0) : 0) : QString("(no MTD: older than 1.30)"));
+             << QString("(FT8 / FT4: %1 part(s) of the band at the same time)").arg(nParts);
     if(!isRunning())
         start(QThread::LowPriority);
     return true;
+}
+
+// v410: copies of libftx.dll for the parts of the band, one per two logical cores, at most
+// MAX_PARTS (16 / 20 cores: 4). Windows loads a copy under another name as a library of its own
+// (its own static state), so the parts decode at the same time (Linux as well: dlopen of another
+// file). The copies: %USERPROFILE%/MicronSDR/ftx-parts, named by the size and the time of the
+// library (a new library: new copies; the old ones are left as they are).
+void FtUnit::loadParts(const QString &libPath)
+{
+    fnPart[0] = fnDecode;
+    nParts = 1;
+#ifndef Q_OS_MACOS
+    const int want = std::max(1, std::min((int)MAX_PARTS, QThread::idealThreadCount() / 2));
+    if(want <= 1)
+        return;
+    QFileInfo src(libPath);
+    if(!src.exists())
+    {
+#ifdef Q_OS_WIN
+        src = QFileInfo(QCoreApplication::applicationDirPath() + "/libftx.dll");
+#else
+        src = QFileInfo(QCoreApplication::applicationDirPath() + "/libftx.so");
+#endif
+    }
+    const QString dir = QDir::homePath() + "/MicronSDR/ftx-parts";
+    if(!src.exists() || !QDir().mkpath(dir))
+    {
+        qWarning().noquote() << "FT: the parts of the band: no copy of" << src.filePath() << "into" << dir;
+        return;
+    }
+    for(int k = 1; k < want; k++)
+    {
+        const QString dst = QDir(dir).filePath(QString("libftx-part%1-%2-%3.%4").arg(k).arg(src.size())
+                                               .arg(src.lastModified().toMSecsSinceEpoch()).arg(src.suffix()));
+        if(!QFile::exists(dst) && !QFile::copy(src.absoluteFilePath(), dst))
+        {
+            qWarning().noquote() << "FT: the parts of the band: cannot copy the library to" << dst;
+            break;
+        }
+        QLibrary pl(dst);
+        FtxDecode f = pl.load() ? (FtxDecode)pl.resolve("ftx_decode") : 0;
+        if(!f)
+        {
+            qWarning().noquote() << "FT: the parts of the band:" << dst << "does not load:" << pl.errorString();
+            break;
+        }
+        fnPart[k] = f;
+        nParts = k + 1;
+    }
+#else
+    Q_UNUSED(libPath);
+#endif
+}
+
+// v410: FT8 / FT4 by the standard decoder, the band in parts at the same time (each part at
+// least 400 Hz wide); the calls of a part (j.zs) one after the other in its thread, part 0 in
+// this one. The same parts (and copies) for the early and the full decode of a period
+void FtUnit::decodeBands(const BandJob &j)
+{
+    DecodeCtx *ctx = (DecodeCtx *)j.ctx;
+    const int parts = std::max(1, std::min(nParts, (j.nfb - j.nfa) / 400));
+    if(parts <= 1)
+    {
+        decodeBand(0, 1, j);
+        return;
+    }
+    QMutex lock;
+    QSet<QString> seen;
+    for(const Decode &d : *ctx->list)
+        seen.insert(d.msg.simplified());
+    ctx->lock = &lock;
+    ctx->seen = &seen;
+    std::vector<QThread *> th;
+    for(int k = 1; k < parts; k++)
+    {
+        QThread *t = QThread::create([this, k, parts, &j]() { decodeBand(k, parts, j); });
+        t->setStackSize(64u * 1024u * 1024u);   // as this thread: the decoder takes much stack
+        t->start();
+        th.push_back(t);
+    }
+    decodeBand(0, parts, j);
+    for(QThread *t : th)
+    {
+        t->wait();
+        delete t;
+    }
+    ctx->lock = nullptr;
+    ctx->seen = nullptr;
+}
+
+void FtUnit::decodeBand(int k, int parts, const BandJob &j)
+{
+    const FtxDecode fn = (k > 0 && fnPart[k]) ? fnPart[k] : fnDecode;
+    int a = j.nfa, b = j.nfb;
+    if(parts > 1)
+    {
+        const int w = j.nfb - j.nfa;
+        a = j.nfa + w * k / parts;
+        b = j.nfa + w * (k + 1) / parts;
+        if(k > 0)
+            a -= 50;                    // 50 Hz of overlap (a reference WAV, 2 parts: 63 without, 65 with)
+        if(k < parts - 1)
+            b += 50;
+    }
+    for(int i = 0; i < j.nz; i++)
+        fn(j.mode, j.audio, j.n, a, b, j.nfqso, j.depth, j.ap, 0, j.nutc, j.zs[i], j.my, j.his, j.grid,
+           &FtUnit::onDecode, j.ctx);
+}
+
+// v410: the time correction of all the modes
+void FtUnit::setTimeCorr(int manualMs, bool autoOn)
+{
+    if(tcManual.load() == manualMs && tcAuto.load() == autoOn)
+        return;
+    tcManual.store(manualMs);
+    tcAuto.store(autoOn);
+    emit timeCorrChanged();
 }
 
 bool FtUnit::loadJs8()
@@ -400,6 +681,153 @@ void FtUnit::doEncodes()
     }
 }
 
+void FtUnit::requestFileDecode(const QStringList &files, const QString &outPath)
+{
+    QMutexLocker l(&fileMtx);
+    if(fileQ.isEmpty() && fileBatchFiles == 0)
+        fileOut = outPath;
+    fileQ.append(files);
+}
+
+// v410: one file a call (the live decoding goes on between them)
+void FtUnit::doFileDecodes()
+{
+    QString path, out;
+    {
+        QMutexLocker l(&fileMtx);
+        if(fileQ.isEmpty())
+            return;
+        path = fileQ.takeFirst();
+        out = fileOut;
+    }
+    const Settings s = settings();
+    const int mode = (s.mode == FT4) ? FT4 : FT8;
+    const int N = (mode == FT8) ? 180000 : 72576;
+    const QString name = QFileInfo(path).fileName();
+    QFile of(out);
+    const bool outOk = of.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text);
+    QTextStream ts(&of);
+    if(outOk && of.size() == 0)
+        ts << "# MicronSDR FTX: WAV files decoded, " << modeName(mode) << ", depth " << s.depth
+           << ", AP " << (s.ap && !s.mycall.isEmpty() ? "on" : "off") << ", early "
+           << (mode == FT8 && s.early && s.depth >= 2 ? "on" : "off") << ", "
+           << std::max(1, std::min(nParts, (s.nfb - s.nfa) / 400)) << " part(s) of the band at the same time"
+           << ", " << s.nfa << " .. " << s.nfb << " Hz\n"
+           << "# the lines: UTC, dB, DT, Hz, the message; 'e' = from the early decode\n";
+    QString error;
+    std::vector<float> x;
+    std::vector<short> b16((size_t)N, 0);
+    QVector<Decode> early, full;
+    int earlyMs = -1, fullMs = 0;
+    if(!fnDecode)
+        error = "libftx.dll is not loaded";
+    else if(readWav12k(path, x, &error))
+    {
+        // the time of the period from the name (WSJT-X / MSHV: yymmdd_hhmmss), else 000000
+        int nutc = 0;
+        const QRegularExpressionMatch m = QRegularExpression("(\\d{6})_(\\d{4,6})").match(name);
+        if(m.hasMatch())
+        {
+            const QString t = m.captured(2);
+            nutc = t.size() == 4 ? t.toInt() * 100 : t.left(6).toInt();
+        }
+        const QByteArray my = s.mycall.toLatin1(), his = s.hiscall.toLatin1(), hg = s.hisgrid.toLatin1();
+        const int apOn = s.ap && !s.mycall.isEmpty() ? 1 : 0;
+        // as a period of the receiver (run()): FT8 the early decode on the first 11.8 s, then 47
+        // and 50; FT4 50 (the band in parts at the same time, as there)
+        BandJob job;
+        job.mode = mode;
+        job.audio = b16.data();
+        job.n = N;
+        job.nfa = s.nfa;
+        job.nfb = s.nfb;
+        job.nfqso = s.nfqso;
+        job.depth = s.depth;
+        job.ap = apOn;
+        job.nutc = nutc;
+        job.my = my.constData();
+        job.his = his.constData();
+        job.grid = hg.constData();
+        if(mode == FT8 && s.early && s.depth >= 2 && wavToDecoder(x, 41 * 3456, b16))
+        {
+            DecodeCtx ctx { &early };
+            QElapsedTimer et;
+            et.start();
+            job.nz = 1;
+            job.zs[0] = 41;
+            job.ctx = &ctx;
+            decodeBands(job);
+            earlyMs = (int)et.elapsed();
+        }
+        if(!wavToDecoder(x, N, b16))
+            error = "too little audio";
+        else
+        {
+            DecodeCtx ctx { &full };
+            QElapsedTimer et;
+            et.start();
+            job.nz = 0;
+            if(mode == FT8)
+                job.zs[job.nz++] = 47;
+            job.zs[job.nz++] = 50;
+            job.ctx = &ctx;
+            decodeBands(job);
+            fullMs = (int)et.elapsed();
+        }
+        // the same message twice (early + full): once, as the FTX window shows them
+        QSet<QString> seen;
+        for(const Decode &d : early)
+            seen.insert(d.msg.simplified());
+        for(int i = full.size() - 1; i >= 0; i--)
+        {
+            const QString k = full[i].msg.simplified();
+            if(seen.contains(k))
+                full.remove(i);
+            else
+                seen.insert(k);
+        }
+        if(error.isEmpty() && outOk)
+        {
+            const QString utc = QString("%1").arg(nutc, 6, 10, QLatin1Char('0'));
+            ts << "\n# " << name << ": " << early.size() + full.size() << " decodes (early " << early.size()
+               << "), early " << earlyMs << " ms, full " << fullMs << " ms\n";
+            for(int pass = 0; pass < 2; pass++)
+                for(const Decode &d : (pass == 0 ? early : full))
+                    ts << utc << QString(" %1 %2 %3 ").arg(d.snr, 3).arg(d.dt, 4, 'f', 1).arg((int)lround(d.freq), 4)
+                       << (pass == 0 ? "e " : "  ") << d.msg << (d.nap ? QString("  a%1").arg(d.nap) : QString()) << "\n";
+        }
+    }
+    if(!error.isEmpty() && outOk)
+        ts << "\n# " << name << ": not decoded -- " << error << "\n";
+    qInfo().noquote() << "FT: WAV" << name << (error.isEmpty()
+        ? QString("%1 decodes (early %2), early %3 ms, full %4 ms").arg(early.size() + full.size()).arg(early.size()).arg(earlyMs).arg(fullMs)
+        : QString("not decoded: ") + error);
+    const int nAll = (int)(early.size() + full.size());
+    emit fileDecoded(name, nAll, (int)early.size(), earlyMs, fullMs, error);
+    int files, decodes, ms;
+    bool last;
+    {
+        QMutexLocker l(&fileMtx);
+        fileBatchFiles++;
+        fileBatchDecodes += nAll;
+        fileBatchMs += std::max(0, earlyMs) + fullMs;
+        files = fileBatchFiles;
+        decodes = fileBatchDecodes;
+        ms = fileBatchMs;
+        last = fileQ.isEmpty();
+        if(last)
+            fileBatchFiles = fileBatchDecodes = fileBatchMs = 0;
+    }
+    if(last)
+    {
+        if(outOk)
+            ts << "\n# " << files << " files, " << decodes << " decodes, " << ms << " ms of decoding\n";
+        ts.flush();
+        of.close();
+        emit fileBatchDone(out, files, decodes, ms);
+    }
+}
+
 void FtUnit::specLine(const QVector<float> &db, qint64 tMs)
 {
     QMutexLocker l(&specMtx);
@@ -465,8 +893,21 @@ void FtUnit::onDecode(void *user, int snr, float dt, float freq, const char *msg
     d.nap = nap;
     d.qual = qual;
     d.bits = 0;
-    c->list->append(d);
-    if(c->unit)
+    bool dup = false;
+    if(c->lock)
+        c->lock->lock();                // v410: from the threads of the parts
+    if(c->seen)
+    {
+        const QString k = d.msg.simplified();
+        dup = c->seen->contains(k);
+        if(!dup)
+            c->seen->insert(k);
+    }
+    if(!dup)
+        c->list->append(d);
+    if(c->lock)
+        c->lock->unlock();
+    if(c->unit && !dup)
         emit c->unit->decodeFound(c->periodMs, c->mode, d, c->early);   // v406
 }
 
@@ -514,6 +955,13 @@ void FtUnit::run()
     int maxPos = 0, firstPos = -1;
     int filled = 0, resets = 0;                  // diagnostics: samples in the period, clock resets
     double epoch0 = NAN;                         // ms since the epoch of the 48 kHz sample 0
+    // v410: the time base the samples are placed by (epoch0 + the corrections - the filter
+    // delay), changed at a period start only (or at once by more than 50 ms). epoch0 follows the
+    // wall clock of every block by fractions of a ms; placing every sample by it moved the samples
+    // by one now and then (6 a second): a sample skipped (0) or written over, a phase jump of the
+    // signals (2 kHz: 60 degrees) about once a symbol -- 3 .. 7 dB of SNR lost (more at the higher
+    // audio frequencies) and a third of the decodes (a WAV of MSHV by TCI: 65, the own one 38)
+    double baseUse = NAN;
     long long k48 = 0;                           // 48 kHz samples taken from the ring
     long long stamp0 = 0;                        // stampSamples when the ring was emptied
     Settings s;
@@ -527,6 +975,7 @@ void FtUnit::run()
     {
         msleep(15);
         doEncodes();
+        doFileDecodes();                // v410: WAV files, one a step
         if(!active.load())
         {
             wasActive = false;
@@ -537,6 +986,7 @@ void FtUnit::run()
             // a new start: the ring from now on
             wasActive = true;
             epoch0 = NAN;
+            baseUse = NAN;                  // v410
             curP = -1;
             decodedP = true;
             std::fill(x1i.begin(), x1i.end(), 0.0f);
@@ -597,10 +1047,6 @@ void FtUnit::run()
             case WSPR: N = 1368000; trigger = 1368000; break;  // wsprd takes 114 s
             default:   N = 180000; trigger = 172800; break;
         }
-        // v406: the MTD takes the first 14.1 s of the period (ftx_api.h: nzhsym 49 = 169344 samples,
-        // as WSJT-X with the decoder start "Normal"): it starts then, not at 14.4 s
-        if(s.mode == FT8 && s.mtd && fnMtd)
-            trigger = 49 * 3456;
         const bool js8 = isJs8(s.mode);
         const bool wspr = (s.mode == WSPR);
 
@@ -635,6 +1081,11 @@ void FtUnit::run()
         else
             epoch0 += 0.003 * (est - epoch0);
 
+        // v410: the time base now; taken over at a period start (below) or at once for a change
+        // of more than 50 ms (a clock reset, Time corr. changed, a search step)
+        const double baseNow = epoch0 + s.timeOffsetMs + (s.autoTime ? autoNow : 0) - groupDelayMs;
+        if(std::isnan(baseUse) || fabs(baseNow - baseUse) > 50.0)
+            baseUse = baseNow;
         for(int i = 0; i < nIq; i++)
         {
             x1i[p1] = x1i[p1 + n1] = chunk[4 * i];
@@ -666,10 +1117,24 @@ void FtUnit::run()
             }
 
             // into the period buffer by its UTC time
-            const double t = epoch0 + kNow / 48.0 + s.timeOffsetMs + (s.autoTime ? autoNow : 0) - groupDelayMs;
+            // v410: the samples one after the other within a period (baseUse)
+            double t = baseUse + kNow / 48.0;
+            long long p = (long long)floor(t / P);
+            if(p != curP && baseUse != baseNow)
+            {
+                // a new period: the time base of now from here on (not if that puts the sample
+                // back into the period before)
+                const double t2 = baseNow + kNow / 48.0;
+                const long long p2 = (long long)floor(t2 / P);
+                if(p2 != curP)
+                {
+                    baseUse = baseNow;
+                    t = t2;
+                    p = p2;
+                }
+            }
             if(specOn.load(std::memory_order_relaxed) && spec.push(a, specOut))
                 specLine(specOut, (qint64)t);
-            const long long p = (long long)floor(t / P);
             if(p != curP)
             {
                 curP = p;
@@ -728,9 +1193,13 @@ void FtUnit::run()
                     if((int)blk.size() >= std::min(100, EARLY / 1200) && firstPos < 12000)  // the period from its start
                     {
                         std::nth_element(blk.begin(), blk.begin() + blk.size() / 2, blk.end());
-                        const double g = 50.0 / std::max(1e-12, blk[blk.size() / 2]);
+                        // v410: FT8 a higher level (ftxInputGain), JS8 as before
+                        double pk = 0.0;
+                        for(int q = from; q <= to; q++)
+                            pk = std::max(pk, (double)fabs(pbuf[q]));
+                        const double g = ftxInputGain(blk[blk.size() / 2], pk, !js8);
                         for(int q = 0; q < N; q++)
-                            buf16[q] = (short)std::max(-32767.0, std::min(32767.0, pbuf[q] * g));
+                            buf16[q] = ftxToShort(pbuf[q] * g, !js8);
                         const QTime tm = QDateTime::fromMSecsSinceEpoch(curP * P, QTimeZone::utc()).time();
                         const int nutc = tm.hour() * 10000 + tm.minute() * 100 + tm.second();
                         DecodeCtx ctx { &earlyList };
@@ -749,8 +1218,26 @@ void FtUnit::run()
                         if(js8)
                             fnJs8(s.mode - JS8N, buf16.data(), N, s.nfa, s.nfb, s.nfqso, nutc, &FtUnit::onDecodeJs8, &ctx);
                         else
-                            fnDecode(s.mode, buf16.data(), N, s.nfa, s.nfb, s.nfqso, s.depth, apOn,
-                                     0, nutc, 41, my.constData(), his.constData(), hg.constData(), &FtUnit::onDecode, &ctx);
+                        {
+                            // v410: the band in parts at the same time
+                            BandJob job;
+                            job.mode = s.mode;
+                            job.audio = buf16.data();
+                            job.n = N;
+                            job.nfa = s.nfa;
+                            job.nfb = s.nfb;
+                            job.nfqso = s.nfqso;
+                            job.depth = s.depth;
+                            job.ap = apOn;
+                            job.nutc = nutc;
+                            job.nz = 1;
+                            job.zs[0] = 41;
+                            job.my = my.constData();
+                            job.his = his.constData();
+                            job.grid = hg.constData();
+                            job.ctx = &ctx;
+                            decodeBands(job);
+                        }
                         qDebug() << "FT:" << modeName(s.mode) << tm.toString("HH:mm:ss") << "early:" << earlyList.size()
                                  << "decodes," << et.elapsed() << "ms";
                         emit earlyDecoded(curP * P, s.mode, earlyList, (int)et.elapsed());
@@ -784,7 +1271,12 @@ void FtUnit::run()
                 }
                 std::nth_element(blk.begin(), blk.begin() + blk.size() / 2, blk.end());
                 const double med = std::max(1e-12, blk[blk.size() / 2]);
-                const double g = 50.0 / med;
+                // v410: FT8 / FT4 a higher level (ftxInputGain), JS8 / WSPR as before
+                const bool ftxLevel = !js8 && !wspr;
+                double pk = 0.0;
+                for(int q = from; q <= to; q++)
+                    pk = std::max(pk, (double)fabs(pbuf[q]));
+                const double g = ftxInputGain(med, pk, ftxLevel);
                 {
                     float nd, pd;
                     levelOf(pbuf, from, to, &nd, &pd);
@@ -795,7 +1287,7 @@ void FtUnit::run()
                 for(int q = 0; q < N; q++)
                 {
                     const double v = pbuf[q] * g;
-                    buf16[q] = (short)std::max(-32767.0, std::min(32767.0, v));
+                    buf16[q] = ftxToShort(v, ftxLevel);
                 }
                 const QDateTime dt = QDateTime::fromMSecsSinceEpoch(curP * P, QTimeZone::utc());
                 const QTime tm = dt.time();
@@ -828,32 +1320,45 @@ void FtUnit::run()
                     if(r < 0)
                         qWarning() << "FT: WSPR decoder error" << r << "(the directory" << dir << ")";
                 }
-                else if(s.mode == FT8 && s.mtd && fnMtd)
-                {
-                    // v405: the multithreaded decoder of WSJT-X 3.0 (MTD) for the whole period, as WSJT-X
-                    // with "Use multithreaded FT8 decoder" (the early decode at 11.8 s stays the standard
-                    // one); the decodes of the early one again are shown once (FtPanel)
-                    fnMtd(buf16.data(), N, s.nfa, s.nfb, s.nfqso, s.nftx, apOn, 0, nutc, s.mtdThreads,
-                          my.constData(), his.constData(), hg.constData(), &FtUnit::onDecode, &ctx);
-                }
-                else if(s.mode == FT8)
+                else
                 {
                     // FT8 (ft8_decode.f90): the audio is taken in at nzhsym 41 / 47 only - the call
                     // at 50 alone decodes the old (empty) buffer. As WSJT-X: 47 first (after the
                     // early decode: it subtracts those signals; without it: just takes the audio),
-                    // then the full decode at 50 (the early messages not again).
-                    fnDecode(s.mode, buf16.data(), N, s.nfa, s.nfb, s.nfqso, s.depth, apOn,
-                             0, nutc, 47, my.constData(), his.constData(), hg.constData(), &FtUnit::onDecode, &ctx);
+                    // then the full decode at 50 (the early messages not again). FT4: 50.
+                    // v410: the band in parts at the same time (decodeBands)
+                    BandJob job;
+                    job.mode = s.mode;
+                    job.audio = buf16.data();
+                    job.n = N;
+                    job.nfa = s.nfa;
+                    job.nfb = s.nfb;
+                    job.nfqso = s.nfqso;
+                    job.depth = s.depth;
+                    job.ap = apOn;
+                    job.nutc = nutc;
+                    job.nz = 0;
+                    if(s.mode == FT8)
+                        job.zs[job.nz++] = 47;
+                    job.zs[job.nz++] = 50;
+                    job.my = my.constData();
+                    job.his = his.constData();
+                    job.grid = hg.constData();
+                    job.ctx = &ctx;
+                    decodeBands(job);
                 }
-                if(!js8 && !wspr && !(s.mode == FT8 && s.mtd && fnMtd))
-                    fnDecode(s.mode, buf16.data(), N, s.nfa, s.nfb, s.nfqso, s.depth, apOn,
-                             0, nutc, 50, my.constData(), his.constData(), hg.constData(), &FtUnit::onDecode, &ctx);
                 qDebug() << "FT:" << modeName(s.mode) << pt.toString("HH:mm:ss.zzz") << "audio" << filled / 12
                          << "ms from" << firstPos / 12 << "ms, noise" << QString::number(20.0 * log10(med), 'f', 1)
                          << "dBFS, gain" << gainDbNow.load() << "dB," << list.size() << "decodes (early"
                          << earlyList.size() << "),"
                          << et.elapsed() << "ms, clock resets" << resets;
                 emit decoded(curP * P, s.mode, list, (int)et.elapsed());
+                // v410: Save WAVs -- the decoder input of the period, after its decode
+                if(s.saveWavs && !js8)
+                {
+                    QDir().mkpath(QDir::homePath() + "/MicronSDR/save");
+                    writeWav("save/" + dt.toString("yyMMdd_HHmmss") + ".wav", buf16.data(), N, 1);
+                }
                 // v406: written after the decode (they took tens of ms before it, more with an
                 // antivirus scanning the new files).
                 // diagnostics: what the decoder got (mono) and the IQ around the dial (I left, Q right);
@@ -864,7 +1369,7 @@ void FtUnit::run()
                 {
                     writeWav("ft_audio.wav", buf16.data(), N, 1);
                     for(int q = 0; q < 2 * N; q++)
-                        c16[q] = (short)std::max(-32767.0, std::min(32767.0, cbuf[q] * g));
+                        c16[q] = (short)std::max(-32767.0, std::min(32767.0, cbuf[q] * 50.0 / med));   // v410: the level of before
                     writeWav("ft_iq.wav", c16.data(), N, 2);
                     {
                         // the receiver audio (what the speaker gets, before the volume)

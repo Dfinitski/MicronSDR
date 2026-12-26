@@ -20,7 +20,9 @@
  *     wspr: hashtable.txt - the callsigns of the <hashed> messages, ALL_WSPR.TXT - all the
  *     decodes, as WSJT-X).
  * The level: the noise of the period is brought to about 34 dB (int16 rms 50), as WSJT-X
- * wants its input (about 30 dB).
+ * wants its input (about 30 dB); v410: FT8 / FT4 to rms 1000 (the peak below 24000): at 50 the
+ * noise between the signals of a busy band lay a few counts above the 16-bit steps (a WAV of
+ * MSHV: 65 decodes at 50, 67 at 1000 and at its own level).
  */
 #ifndef FTUNIT_H
 #define FTUNIT_H
@@ -28,6 +30,7 @@
 #include <QThread>
 #include <QMutex>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <QList>
 #include <QPair>
@@ -64,9 +67,10 @@ public:
         bool    autoTime = true;    // the time correction found by itself (the DT of the stations)
         qint64  dialHz = 0;         // WSPR: the dial frequency (the frequencies of the decodes)
         bool    early = true;       // the early decode: FT8 at 11.8 s (as WSJT-X, Normal / Deep), JS8 at 90 % of the signal
-        bool    mtd = true;         // v405: FT8, the full decode by the multithreaded decoder of WSJT-X 3.0 (MTD)
-        int     mtdThreads = 0;     // its threads: 0 = auto (as WSJT-X), 1 .. 12
-        int     nftx = 1500;        // the TX audio frequency (Hz): the MTD decodes the answers there first
+        int     nftx = 1500;        // the TX audio frequency (Hz) (v410: not used, the MTD is gone)
+        // v410: the decoder input of every period (FT8 / FT4 / WSPR) into
+        // %USERPROFILE%/MicronSDR/save/yymmdd_hhmmss.wav (UTC of the period start)
+        bool    saveWavs = false;
     };
 
     FtUnit(QObject *parent = 0);
@@ -78,8 +82,8 @@ public:
     QString errorJs8() const { return errJs8; }
     bool hasWspr() const { return fnWspr != 0; }     // libftx.dll 1.10 (with wspr_decode)
     bool hasEncoder() const { return fnEncode != 0; } // libftx.dll 1.20 (ftx_encode, wspr_encode)
-    bool hasMtd() const { return fnMtd != 0; }        // libftx.dll 1.30 (ftx_decode_mtd)
-    int mtdThreads(int n) const { return fnMtdThreads ? fnMtdThreads(n) : 0; }  // the threads for n (0 = auto)
+    // v410: the parts of the band decoded at the same time (copies of libftx.dll)
+    int decoderParts() const { return nParts; }
     // the transmitter: a message encoded in the worker thread (the library is not thread safe:
     // not while it decodes) -> encoded(); mode FT8 / FT4 / WSPR
     void requestEncode(int mode, const QString &msg);
@@ -89,6 +93,12 @@ public:
     bool js8Encode(int submode, int bits, const QString &frame, int *tones79) const;
     void setSettings(const Settings &s);
     Settings settings();
+    // v410: WAV files decoded in the worker thread, one between the live steps, in the order
+    // given, with the settings of now (FT8 or FT4) and as a period of the receiver: the level as
+    // there, the early decode (FT8, when on), the parts of the band; 12 / 24 / 48 kHz, 16 / 24 /
+    // 32-bit PCM or float, the first channel. The decodes are appended to outPath (text);
+    // fileDecoded() for each file, fileBatchDone() at the end
+    void requestFileDecode(const QStringList &files, const QString &outPath);
     void setActive(bool on);        // the worker runs, the audio thread fills the ring
     bool isActive() const { return active.load(); }
 
@@ -152,6 +162,14 @@ public:
     int   autoGoodMs() const { return autoGood.load(); }    // the last one with decodes (to be saved)
     void  setAutoOffset(int ms) { autoSet.store(ms); }  // the saved one at the start
     bool  autoSearching() const { return searching.load(); }
+    // v410: the time correction of all the modes (one PC clock), shared by the FT and JS8
+    // windows: typed by hand, Auto time correction on / off, the automatic one saved (ms).
+    // GUI thread; timeCorrChanged() when the first two change
+    int   manualTimeMs() const { return tcManual.load(); }
+    bool  autoTimeOn() const { return tcAuto.load(); }
+    void  setTimeCorr(int manualMs, bool autoOn);
+    int   savedAutoMs() const { return tcSaved.load(); }
+    void  setSavedAutoMs(int ms) { tcSaved.store(ms); }
     // the decoder input of the last period (the receiver IQ, before the level setting): the
     // noise in 3000 Hz (the median of the spectrum: the signals left out) and the peak, dBFS
     float levelDb() const { return level.load(); }
@@ -178,8 +196,12 @@ signals:
     void earlyDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> list, int decodeMs);
     // v406: FT8 / FT4, one decode as soon as the decoder finds it (early: of the early decode);
     // decoded() / earlyDecoded() still bring the whole list at the end of the call.
-    // From the worker thread or a thread of the MTD
+    // From the worker thread or a thread of a part of the band (v410)
     void decodeFound(qint64 periodStartMs, int mode, FtUnit::Decode d, bool early);
+    void timeCorrChanged();             // v410: setTimeCorr()
+    // v410: requestFileDecode() -- one file (error: not decoded, why), then the batch
+    void fileDecoded(QString file, int decodes, int earlyDecodes, int earlyMs, int fullMs, QString error);
+    void fileBatchDone(QString outPath, int files, int decodes, int decodeMs);
     void periodStarted(qint64 periodStartMs, int mode);
     // requestEncode(): the channel symbols (FT8 79, FT4 103, WSPR 162; empty: a bad message),
     // sent: the message as it will be decoded
@@ -194,13 +216,28 @@ private:
     typedef int  (*FtxDecode)(int, const short *, int, int, int, int, int, int, int, int, int,
                               const char *, const char *, const char *, FtxCallback, void *);
     FtxDecode fnDecode;
-    // 1.30: the multithreaded FT8 decoder (MTD of WSJT-X 3.0), its threads, the folder of ALLCALL7.TXT
-    typedef int  (*FtxDecodeMtd)(const short *, int, int, int, int, int, int, int, int, int,
-                                 const char *, const char *, const char *, FtxCallback, void *);
-    typedef int  (*FtxMtdThreads)(int);
-    typedef void (*FtxSetDataDir)(const char *);
-    FtxDecodeMtd fnMtd = 0;
-    FtxMtdThreads fnMtdThreads = 0;
+    // v410: the MTD (v405) is gone -- on a reference WAV it found 58 of the 67 stations of the
+    // standard decoder and none of its own, and it was not faster. Instead the standard decoder
+    // runs in parallel: copies of libftx.dll (each with its own state, the library is not thread
+    // safe), each decodes a part of the band nfa .. nfb (50 Hz of overlap, a message found twice
+    // is kept once) in a thread of its own; fnPart[0] = fnDecode
+    enum { MAX_PARTS = 4 };
+    FtxDecode fnPart[MAX_PARTS] = { 0, 0, 0, 0 };
+    int nParts = 1;
+    struct BandJob
+    {
+        int mode = 0;
+        const short *audio = nullptr;
+        int n = 0;
+        int nfa = 0, nfb = 0, nfqso = 0, depth = 0, ap = 0, nutc = 0;
+        int nz = 0;
+        int zs[2] = { 0, 0 };           // the nzhsym of the calls, in order (41; 47 + 50; 50)
+        const char *my = nullptr, *his = nullptr, *grid = nullptr;
+        void *ctx = nullptr;            // DecodeCtx
+    };
+    void loadParts(const QString &libPath);
+    void decodeBands(const BandJob &j);
+    void decodeBand(int k, int parts, const BandJob &j);
     typedef void (*WsprCallback)(void *, float, float, double, float, int, const char *);
     typedef int  (*WsprDecode)(const short *, int, double, const char *, int, int, int, WsprCallback, void *);
     WsprDecode fnWspr;
@@ -211,6 +248,16 @@ private:
     QMutex encMtx;
     QList<QPair<int, QString>> encQ;
     void doEncodes();
+    // v410: the time correction shared by the windows
+    std::atomic<int> tcManual{0};
+    std::atomic<bool> tcAuto{true};
+    std::atomic<int> tcSaved{0};
+    // v410: requestFileDecode()
+    QMutex fileMtx;
+    QStringList fileQ;
+    QString fileOut;
+    int fileBatchFiles = 0, fileBatchDecodes = 0, fileBatchMs = 0;
+    void doFileDecodes();
     static void onDecodeWspr(void *user, float snr, float dt, double freqMHz, float audioHz, int drift, const char *msg);
     QString err;
     typedef void (*Js8Callback)(void *, int, float, float, const char *, int, float, int);

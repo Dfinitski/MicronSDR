@@ -9,6 +9,9 @@
 #include <QFile>
 #include <QRegularExpression>
 #include <QDebug>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QSignalBlocker>
 #include <cmath>
 #include <algorithm>
 #include <QTimeZone>
@@ -215,24 +218,9 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
                          "about 2 s before the period ends; the full decode at 14.4 s adds the weak ones.\n"
                          "With Decoding Normal or Deep.");
     g->addWidget(chbEarly, 5, 0);
-    // v405: the multithreaded FT8 decoder of WSJT-X 3.0 (MTD, libftx.dll 1.30) and its threads
-    QHBoxLayout *hm = new QHBoxLayout;
-    chbMtd = new QCheckBox("MTD FT8");
-    chbMtd->setToolTip("As WSJT-X 3.0 \"Use multithreaded FT8 decoder\" (MTD): the full decode of the period\n"
-                       "by the decoder of lib/ft8var, the band split between the threads; it also uses the\n"
-                       "messages of the last periods and the callsign data base ALLCALL7.TXT against false\n"
-                       "decodes. Off: the standard decoder (as before). The early decode is the standard one.");
-    sbMtdThr = new QSpinBox;
-    sbMtdThr->setRange(0, 12);
-    sbMtdThr->setSpecialValueText("auto");
-    sbMtdThr->setSuffix(" thr.");
-    sbMtdThr->setFixedWidth(70);
-    sbMtdThr->setToolTip("The threads of the multithreaded decoder: auto (as WSJT-X: from the logical cores,\n"
-                         "1 to 4 cores: one less, 5 to 8: two less, 9 to 15: three less, more: 12) or 1 .. 12");
-    hm->addWidget(chbMtd);
-    hm->addWidget(sbMtdThr);
-    hm->addStretch(1);
-    g->addLayout(hm, 5, 1);
+    // v410: the MTD (v405) is gone: it decoded fewer stations than the standard decoder and was
+    // not faster; the standard one now decodes the band in parts at the same time
+    // (FtUnit::decodeBands)
     chbMiles = new QCheckBox("Distances in miles");
     chbMiles->setToolTip("The distances of the stations in miles (off: km)");
     g->addWidget(chbMiles, 5, 2, 1, 2);
@@ -269,7 +257,27 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     g->addWidget(leQrzKey, 9, 3);
     lbPsk = new QLabel("PSK Reporter: off");
     buildUdpUi(g, 10);                  // v407: the WSJT-X UDP protocol (FtPanelUdp.cpp)
-    g->addWidget(lbPsk, 11, 0, 1, 4);
+    // v410: Save WAVs, Decode WAV...
+    chbSaveWav = new QCheckBox("Save WAVs");
+    chbSaveWav->setToolTip("The decoder input of every period (12 kHz, 16 bit, mono) into\n"
+                           "%USERPROFILE%\\MicronSDR\\save as yymmdd_hhmmss.wav (UTC of the period),\n"
+                           "as Save All of WSJT-X / MSHV. FT8: about 350 kB a period (85 MB an hour).\n"
+                           "Off at every start of the program");
+    g->addWidget(chbSaveWav, 11, 0);
+    QHBoxLayout *hwv = new QHBoxLayout;
+    pbDecWav = new QPushButton("Decode WAV...");
+    pbDecWav->setFocusPolicy(Qt::NoFocus);
+    pbDecWav->setToolTip("WAV files (WSJT-X / MSHV Save All, or Save WAVs above) decoded one after the other\n"
+                         "as periods of the receiver, with the settings of now (FT8 or FT4: the mode of the window,\n"
+                         "the depth, AP, Search, early decode): the decodes and the times go into a text file\n"
+                         "(MicronSDR\\wavtest), opened at the end. 12 / 24 / 48 kHz, 16 / 24 / 32 bit or float.\n"
+                         "The live decoding goes on between the files");
+    hwv->addWidget(pbDecWav);
+    hwv->addStretch(1);
+    g->addLayout(hwv, 11, 1);
+    connect(chbSaveWav, &QCheckBox::toggled, this, &FtPanel::applySettings);
+    connect(pbDecWav, &QPushButton::clicked, this, &FtPanel::decodeWavFiles);
+    g->addWidget(lbPsk, 12, 0, 1, 4);
     g->setColumnStretch(1, 1);
     g->setColumnStretch(3, 1);
     v->addWidget(gbSet);
@@ -299,10 +307,14 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     connect(cbDepth, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &FtPanel::applySettings);
     connect(chbAp, &QCheckBox::toggled, this, &FtPanel::applySettings);
     connect(chbPsk, &QCheckBox::toggled, this, &FtPanel::applySettings);
-    connect(chbAutoT, &QCheckBox::toggled, this, [this]() { offsetUi(); applySettings(); });
+    // v410: into the unit, for all the modes (the JS8 window follows)
+    connect(chbAutoT, &QCheckBox::toggled, this, [this](bool on) {
+        unit->setTimeCorr(unit->manualTimeMs(), on);
+        offsetUi();
+        applySettings();
+    });
+    connect(unit, &FtUnit::timeCorrChanged, this, &FtPanel::syncTimeUi);
     connect(chbEarly, &QCheckBox::toggled, this, &FtPanel::applySettings);
-    connect(chbMtd, &QCheckBox::toggled, this, &FtPanel::applySettings);
-    connect(sbMtdThr, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
     connect(chbMiles, &QCheckBox::toggled, this, [this]() { distUnitsUi(); });
     for(QSpinBox *s : { sbFa, sbFb })
         connect(s, QOverload<int>::of(&QSpinBox::valueChanged), this, &FtPanel::applySettings);
@@ -311,7 +323,7 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     connect(sbOffset, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int v) {
         if(!chbAutoT->isChecked())
         {
-            manualOffset = v;
+            unit->setTimeCorr(v, false);    // v410: the unit's, for all the modes
             applySettings();
         }
     });
@@ -408,6 +420,21 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
     // v406: each decode as soon as the decoder finds it
     connect(unit, &FtUnit::decodeFound, this, [this](qint64 p, int m, FtUnit::Decode d, bool e) {
         onDecoded(p, m, QVector<FtUnit::Decode>{ d }, 0, e, true); }, Qt::QueuedConnection);
+    // v410: Decode WAV...
+    connect(unit, &FtUnit::fileDecoded, this, [this](QString file, int n, int early, int earlyMs, int fullMs, QString error) {
+        if(!error.isEmpty())
+            lbStat->setText(QString("WAV %1: not decoded -- %2").arg(file, error));
+        else
+            lbStat->setText(QString("WAV %1: %2 decodes (early %3), %4 + %5 ms").arg(file).arg(n).arg(early)
+                            .arg(std::max(0, earlyMs)).arg(fullMs));
+    }, Qt::QueuedConnection);
+    connect(unit, &FtUnit::fileBatchDone, this, [this](QString out, int files, int decodes, int ms) {
+        pbDecWav->setEnabled(true);
+        lbStat->setText(QString("WAV: %1 files, %2 decodes (%3 a file), %4 ms a file")
+                        .arg(files).arg(decodes).arg(files > 0 ? QString::number((double)decodes / files, 'f', 1) : QString("0"))
+                        .arg(files > 0 ? ms / files : 0));
+        QDesktopServices::openUrl(QUrl::fromLocalFile(out));
+    }, Qt::QueuedConnection);
     // the waterfall: a strip at the bottom of the panorama of the main window (it takes it:
     // waterfall(), WdgGraph::setBottomWidget), shown while FTX is on and the button is on
     wf = new FtWaterfall(unit, 0);
@@ -491,18 +518,17 @@ void FtPanel::loadSettings()
     chbAp->setChecked(st.value("AP", true).toBool());
     sbFa->setValue(st.value("Fa", 200).toInt());
     sbFb->setValue(st.value("Fb", 3500).toInt());
-    manualOffset = st.value("TimeOffsetMs", 0).toInt();
-    sbOffset->setValue(manualOffset);
+    // v410: typed by hand, auto on / off and the automatic one saved -- the unit's, for all the
+    // modes (the JS8 window reads the same keys)
+    unit->setTimeCorr(st.value("TimeOffsetMs", 0).toInt(), st.value("AutoTime", true).toBool());
     chbPsk->setChecked(st.value("PskReporter", false).toBool());
     chbWsprNet->setChecked(st.value("WsprNet", false).toBool());
     leQrzKey->setText(st.value("QrzApiKey", "").toString());
-    chbAutoT->setChecked(st.value("AutoTime", true).toBool());
+    syncTimeUi();                       // v410
     chbEarly->setChecked(st.value("EarlyDecode", true).toBool());
-    chbMtd->setChecked(st.value("MtdDecode", true).toBool());
-    sbMtdThr->setValue(st.value("MtdThreads", 0).toInt());
     chbMiles->setChecked(st.value("Miles", false).toBool());
     // the correction with decodes (AutoOffsetMs of old could be a search step: not taken)
-    autoSaved = st.value("AutoOffsetGoodMs", 0).toInt();
+    unit->setSavedAutoMs(st.value("AutoOffsetGoodMs", 0).toInt());     // v410
     st.remove("AutoOffsetMs");
     rxFreq = st.value("RxFreq", 1500).toInt();
     txFreq = st.value("TxFreq", 1500).toInt();
@@ -569,16 +595,16 @@ void FtPanel::saveSettings()
     st.setValue("AP", chbAp->isChecked());
     st.setValue("Fa", sbFa->value());
     st.setValue("Fb", sbFb->value());
-    st.setValue("TimeOffsetMs", manualOffset);
+    st.setValue("TimeOffsetMs", unit->manualTimeMs());     // v410: the unit's (typed)
     st.setValue("PskReporter", chbPsk->isChecked());
     st.setValue("WsprNet", chbWsprNet->isChecked());
     st.setValue("QrzApiKey", leQrzKey->text().trimmed());
-    st.setValue("AutoTime", chbAutoT->isChecked());
+    st.setValue("AutoTime", unit->autoTimeOn());
     st.setValue("EarlyDecode", chbEarly->isChecked());
-    st.setValue("MtdDecode", chbMtd->isChecked());
-    st.setValue("MtdThreads", sbMtdThr->value());
+    st.remove("MtdDecode");             // v410: the MTD is gone
+    st.remove("MtdThreads");
     st.setValue("Miles", chbMiles->isChecked());
-    st.setValue("AutoOffsetGoodMs", autoSaved);
+    st.setValue("AutoOffsetGoodMs", unit->savedAutoMs());     // v410
     st.setValue("RxFreq", rxFreq);
     st.setValue("TxFreq", txFreq);
     st.setValue("SettingsOpen", pbSettings->isChecked());
@@ -594,6 +620,47 @@ void FtPanel::saveSettings()
     st.endGroup();
 }
 
+// v410: WAV files decoded as periods of the receiver (FtUnit::requestFileDecode)
+void FtPanel::decodeWavFiles()
+{
+    if(!running)
+    {
+        lbStat->setText("Decode WAV: switch the mode on first");
+        return;
+    }
+    if(curMode != FtUnit::FT8 && curMode != FtUnit::FT4)
+    {
+        lbStat->setText("Decode WAV: FT8 or FT4 only (the mode of the window)");
+        return;
+    }
+    if(wavDir.isEmpty())
+        wavDir = QDir::homePath() + "/MicronSDR/save";
+    QStringList files = QFileDialog::getOpenFileNames(this, "WAV files to decode", wavDir, "WAV files (*.wav)");
+    if(files.isEmpty())
+        return;
+    files.sort();                       // yymmdd_hhmmss: in time order (the decoder keeps state)
+    wavDir = QFileInfo(files.first()).absolutePath();
+    const QString dir = QDir::homePath() + "/MicronSDR/wavtest";
+    QDir().mkpath(dir);
+    const QString out = dir + "/decodes-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".txt";
+    applySettings();                    // the settings of now
+    pbDecWav->setEnabled(false);
+    lbStat->setText(QString("Decode WAV: %1 files ...").arg(files.size()));
+    unit->requestFileDecode(files, out);
+}
+
+// v410: the time correction changed (here or in the JS8 window): the check box, the field and
+// the unit's settings
+void FtPanel::syncTimeUi()
+{
+    {
+        QSignalBlocker b(chbAutoT);
+        chbAutoT->setChecked(unit->autoTimeOn());
+    }
+    offsetUi();
+    applySettings();
+}
+
 void FtPanel::applySettings()
 {
     if(!running)
@@ -606,12 +673,11 @@ void FtPanel::applySettings()
     s.nfb = qMax(sbFa->value() + 200, sbFb->value());
     s.nfqso = rxFreq;
     s.mycall = leCall->text().trimmed().toUpper();
-    s.timeOffsetMs = manualOffset;
-    s.autoTime = chbAutoT->isChecked();
+    s.timeOffsetMs = unit->manualTimeMs();  // v410: typed, for all the modes
+    s.autoTime = unit->autoTimeOn();
     s.early = chbEarly->isChecked();
-    s.mtd = chbMtd->isChecked();
-    s.mtdThreads = sbMtdThr->value();
     s.nftx = txFreq;
+    s.saveWavs = chbSaveWav && chbSaveWav->isChecked();   // v410
     s.dialHz = dial > 0 ? dial : freqs[modeIndex(curMode)][bandOf[modeIndex(curMode)]];
     unit->setSettings(s);
     wfSettings();
@@ -630,10 +696,6 @@ void FtPanel::modeUi()
     const bool w = (curMode == FtUnit::WSPR);
     chbAp->setEnabled(!w);
     chbEarly->setEnabled(curMode == FtUnit::FT8);
-    chbMtd->setEnabled(curMode == FtUnit::FT8 && unit->hasMtd());
-    sbMtdThr->setEnabled(curMode == FtUnit::FT8 && unit->hasMtd());
-    if(!unit->hasMtd())
-        chbMtd->setToolTip("The multithreaded FT8 decoder needs libftx.dll 1.30 or newer");
     sbFa->setEnabled(!w);
     sbFb->setEnabled(!w);
     twAct->horizontalHeaderItem(5)->setText(w ? "Dr" : "AP");
@@ -800,7 +862,7 @@ void FtPanel::start()
     if(!ctyLoaded)
         loadCty();
     running = true;
-    unit->setAutoOffset(autoSaved);     // the JS8 window has its own
+    unit->setAutoOffset(unit->savedAutoMs());   // v410: one for all the modes
     applySettings();
     unit->setActive(true);
     if(wf)
@@ -818,7 +880,7 @@ void FtPanel::start()
 void FtPanel::stop()
 {
     if(running)
-        autoSaved = unit->autoGoodMs();       // the time correction found in this run (with decodes, not a search step)
+        unit->setSavedAutoMs(unit->autoGoodMs());   // the time correction found in this run (with decodes, not a search step)
     running = false;
     if(txOn)
         finishTx();                     // (MOX off)
@@ -845,7 +907,7 @@ void FtPanel::onTick()
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     lbUtc->setText(QDateTime::fromMSecsSinceEpoch(now, QTimeZone::utc()).toString("HH:mm:ss"));
     const int P = FtUnit::periodMs(curMode);
-    const int corr = manualOffset + (chbAutoT->isChecked() ? unit->autoOffsetMs() : 0);
+    const int corr = unit->manualTimeMs() + (unit->autoTimeOn() ? unit->autoOffsetMs() : 0);
     if(chbAutoT->isChecked())
         offsetUi();                     // v408: the correction in use, as it changes
     pbPeriod->setValue((int)(((now + corr) % P + P) % P * 1000 / P));
@@ -1343,6 +1405,7 @@ bool FtPanel::eventFilter(QObject *o, QEvent *e)
 void FtPanel::offsetUi()
 {
     const bool a = chbAutoT->isChecked();
+    const int manualOffset = unit->manualTimeMs();     // v410: the unit's
     const int v = a ? manualOffset + unit->autoOffsetMs() : manualOffset;
     if(sbOffset->isEnabled() == a)
         sbOffset->setEnabled(!a);

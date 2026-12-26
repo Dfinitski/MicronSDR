@@ -989,6 +989,36 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   one too. A correction found by a search step with a single decode is followed but not saved
   (a false decode had saved -10176 ms, taken again at every start). FtUnit.cpp. Before it:
   design_backup/v408.
+  v410: FTX decoding (as AetherSDR builds 1145, 1148 - 1151). Checked on a WAV of MSHV (its
+  Save All of one 40 m period, the audio of the receiver by TCI): 67 decodes against MSHV's 68.
+  - The time of the samples: every sample was placed in the period buffer by the smoothed wall
+    clock of its audio block, which moves by fractions of a ms all the time - about 6 times a
+    second a sample was skipped (0) or written over, a phase jump of the signals once a symbol:
+    3 .. 7 dB of SNR lost (more at the higher audio frequencies) and a third of the decodes (the
+    own WAV of a period: 38, the WAV of MSHV of the same period: 65). Now the samples follow one
+    another within a period (baseUse); the time base changes at a period start, at once only by
+    more than 50 ms (a clock reset, Time corr. changed, a search step).
+  - The level of the decoder input, FT8 / FT4: the median of the 50 ms rms to 1000 (was 50), the
+    peak below 24000, rounded: 65 -> 67 decodes on that WAV. JS8 and WSPR as before.
+  - The MTD (v405) removed (the check box "MTD FT8" and its threads; the keys MtdDecode /
+    MtdThreads are deleted from Options.ini): on that WAV it decoded 58 of the 67 stations of
+    the standard decoder and none of its own, and it was not faster. The full FT8 decode is at
+    14.4 s again (47 + 50).
+  - The standard decoder decodes the band in parts at the same time: copies of libftx.dll in
+    %USERPROFILE%\MicronSDR\ftx-parts (each a library of its own, the library is not thread
+    safe), one part per two logical cores, at most 4, each at least 400 Hz wide with 50 Hz of
+    overlap (a message found twice: once). On the PC of the user, 4 parts: the early decode
+    1.18 -> 0.46 s, the full one 2.55 -> 1.03 s, 66 decodes instead of 67.
+  - Save WAVs (FT settings, off at every start): the decoder input of every period into
+    %USERPROFILE%\MicronSDR\save\yymmdd_hhmmss.wav (12 kHz, 16 bit, as Save All of WSJT-X).
+    Decode WAV...: WAV files (WSJT-X / MSHV Save All too; 12 / 24 / 48 kHz, 16 / 24 / 32 bit or
+    float) decoded as periods of the receiver with the settings of now; the decodes and the
+    times into MicronSDR\wavtest\decodes-<date>.txt, opened at the end.
+  - One time correction for all the modes (the FT and the JS8 window): typed by hand, Auto on /
+    off and the automatic one saved are the unit's (FtUnit::setTimeCorr), saved under the keys
+    of the FT window (FT/TimeOffsetMs, FT/AutoTime, FT/AutoOffsetGoodMs); the JS8 window takes
+    its own of old only while the FT window has none, and deletes them.
+  FtUnit.h/.cpp, FtPanel.h/.cpp, Js8Panel.h/.cpp. Before it: design_backup/v409.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

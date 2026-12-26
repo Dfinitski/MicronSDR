@@ -118,8 +118,16 @@ private:
     qint64 dial;
     bool running;
     int rxFreq, txFreq;
-    int manualOffset = 0;              // v408: the time correction typed (ms), shown while auto is off
     void offsetUi();                   // v408: auto on - the field disabled, the correction in use shown
+    // v410: the time correction is the unit's (FtUnit::setTimeCorr), one for all the modes and
+    // windows; syncTimeUi() when it changes (here or in the JS8 window)
+    void syncTimeUi();
+    // v410: the decoder input of every period into WAV files (off at every start), and WAV
+    // files decoded as periods of the receiver (a reference to compare with)
+    QCheckBox *chbSaveWav = nullptr;
+    QPushButton *pbDecWav = nullptr;
+    QString wavDir;
+    void decodeWavFiles();
     int autoSaved;                     // the automatic time correction saved (ms)
 
     QButtonGroup *bgMode;
@@ -142,8 +150,7 @@ private:
     QLineEdit *leCall, *leGrid, *leAnt, *leRig;
     QComboBox *cbDepth;
     QCheckBox *chbAp, *chbPsk, *chbAutoT, *chbEarly, *chbMiles;
-    QCheckBox *chbMtd;              // v405: FT8, the multithreaded decoder of WSJT-X 3.0
-    QSpinBox *sbMtdThr;             // its threads (0 = auto)
+    // v410: the MTD check box and its threads (v405) are gone
     QSet<QString> shownMsgs;           // the messages of the period shown (early + full: once)
     QSet<QString> streamedKeys;        // v406: ... shown during the decoder call now
     int earlyCount = 0;                // the early decodes of msgsPeriod
