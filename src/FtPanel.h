@@ -91,7 +91,10 @@ protected:
     bool eventFilter(QObject *o, QEvent *e) override;
 
 private slots:
-    void onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> list, int decodeMs, bool early = false);
+    // v406: partial - one decode as soon as it is found (FtUnit::decodeFound): shown; the counts,
+    // the status line and the auto sequence at the end of the call
+    void onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> list, int decodeMs, bool early = false,
+                   bool partial = false);
     void onTick();
     void onBand(int index);
     void onFreqEdited();
@@ -138,6 +141,7 @@ private:
     QCheckBox *chbMtd;              // v405: FT8, the multithreaded decoder of WSJT-X 3.0
     QSpinBox *sbMtdThr;             // its threads (0 = auto)
     QSet<QString> shownMsgs;           // the messages of the period shown (early + full: once)
+    QSet<QString> streamedKeys;        // v406: ... shown during the decoder call now
     int earlyCount = 0;                // the early decodes of msgsPeriod
     qint64 msgsPeriod = 0;             // the period of shownMsgs
     QString dist(double km) const;     // km or miles (the setting), "" for none

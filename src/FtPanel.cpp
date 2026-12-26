@@ -387,6 +387,9 @@ FtPanel::FtPanel(FtUnit *u, QWidget *parent)
         onDecoded(p, m, l, ms, false); }, Qt::QueuedConnection);
     connect(unit, &FtUnit::earlyDecoded, this, [this](qint64 p, int m, QVector<FtUnit::Decode> l, int ms) {
         onDecoded(p, m, l, ms, true); }, Qt::QueuedConnection);
+    // v406: each decode as soon as the decoder finds it
+    connect(unit, &FtUnit::decodeFound, this, [this](qint64 p, int m, FtUnit::Decode d, bool e) {
+        onDecoded(p, m, QVector<FtUnit::Decode>{ d }, 0, e, true); }, Qt::QueuedConnection);
     // the waterfall: a strip at the bottom of the panorama of the main window (it takes it:
     // waterfall(), WdgGraph::setBottomWidget), shown while FTX is on and the button is on
     wf = new FtWaterfall(unit, 0);
@@ -884,7 +887,8 @@ void FtPanel::distAz(double lat1, double lon1, double lat2, double lon2, double 
         az += 360.0;
 }
 
-void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> list, int decodeMs, bool early)
+void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> list, int decodeMs, bool early,
+                        bool partial)
 {
     if(!running || FtUnit::isJs8(mode))
         return;
@@ -910,7 +914,28 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
     {
         msgsPeriod = periodStartMs;
         shownMsgs.clear();
+        streamedKeys.clear();           // v406
         earlyCount = 0;
+    }
+    // v406: the decodes of this decoder call, once each - those shown already while it ran
+    // (partial) and the new ones, not those of the call before (the early decode): what the
+    // counts and the auto sequence took before (the list without the earlier messages)
+    QVector<FtUnit::Decode> callList;
+    if(!partial)
+    {
+        QSet<QString> inCall;
+        for(const FtUnit::Decode &d : list)
+        {
+            const QString k = d.msg.simplified();
+            if(inCall.contains(k))
+                continue;
+            if(streamedKeys.contains(k) || !shownMsgs.contains(k))
+            {
+                inCall.insert(k);
+                callList.append(d);
+            }
+        }
+        streamedKeys.clear();
     }
     // the same message twice in a period (early + full, the a7 decodes): once
     for(int i = list.size() - 1; i >= 0; i--)
@@ -919,20 +944,28 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
         if(shownMsgs.contains(k))
             list.remove(i);
         else
+        {
             shownMsgs.insert(k);
+            if(partial)
+                streamedKeys.insert(k);
+        }
     }
-    if(early)
+    if(partial)
     {
-        earlyCount = list.size();
+        // the status line at the end of the call
+    }
+    else if(early)
+    {
+        earlyCount = callList.size();
         lbStat->setText(QString("%1 %2: %3 decodes (early), %4 ms").arg(FtUnit::modeName(mode)).arg(t.toString("HH:mm:ss"))
-                        .arg(list.size()).arg(decodeMs));
+                        .arg(callList.size()).arg(decodeMs));
     }
     else if(earlyCount > 0)
         lbStat->setText(QString("%1 %2: %3 decodes (early %4), %5 ms").arg(FtUnit::modeName(mode)).arg(t.toString("HH:mm:ss"))
-                        .arg(list.size() + earlyCount).arg(earlyCount).arg(decodeMs));
+                        .arg(callList.size() + earlyCount).arg(earlyCount).arg(decodeMs));
     else
         lbStat->setText(QString("%1 %2: %3 decodes, %4 ms").arg(FtUnit::modeName(mode)).arg(t.toString("HH:mm:ss"))
-                        .arg(list.size()).arg(decodeMs));
+                        .arg(callList.size()).arg(decodeMs));
     const QString myCall = leCall->text().trimmed().toUpper();
     double myLat = 0, myLon = 0;
     const bool haveMy = gridToLatLon(leGrid->text().trimmed(), myLat, myLon);
@@ -1058,7 +1091,8 @@ void FtPanel::onDecoded(qint64 periodStartMs, int mode, QVector<FtUnit::Decode> 
                              FtUnit::modeName(mode), d.snr, t);
         }
     }
-    autoSeq(periodStartMs, list, early);     // the transmitter: the answers to me
+    if(!partial)
+        autoSeq(periodStartMs, callList, early);     // the transmitter: the answers to me (v406: all of the call)
     if(wspr)
         wsprSpots(periodStartMs, list);      // wsprnet.org
     while(twAct->rowCount() > 1500)

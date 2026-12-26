@@ -962,6 +962,13 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   (MicronSDR.pro). FtUnit: the full FT8 decode by the MTD when libftx.dll has it and "MTD FT8" is
   on (FT window -> settings, on by default; the threads: auto or 1 .. 12); the
   early decode at 11.8 s stays the standard one. Before it: design_backup/v404.
+  v406: FTX, the decodes shown as soon as the decoder finds them (as AetherSDR build 1146).
+  FtUnit::decodeFound (FT8 / FT4, the early and the full decode, also from the threads of the MTD):
+  one row each, in the order found (not by frequency within a call); the PSK Reporter spot and
+  the DT at once; the counts, the status line and the auto sequence once at the end of the call,
+  with the same decodes as before (the early + full repeats shown once). The MTD starts at 14.1 s
+  (nzhsym 49, the audio it takes) instead of 14.4 s. ft_audio / ft_iq / ft_rx / ft_wspr.wav are
+  written after the decode, not before it. Before it: design_backup/v405.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)
