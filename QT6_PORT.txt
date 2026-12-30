@@ -1078,6 +1078,27 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
     - RX=TX after Auto seq: the RX and the TX audio frequency kept equal, whichever is moved
       (switched on: TX = RX); not in WSPR; FT/RxEqTx.
     FtPanel.h, FtPanel.cpp, FtPanelTx.cpp. Before it: design_backup/v414.
+  v416: the FTX view, as AetherSDR (its FTX view, the map of builds 1131, 1164, 1174): while
+    FT8 / FT4 / WSPR is on, the panorama, its dB strip and its buttons are hidden; the FT
+    waterfall is on top, 4 periods of the mode high (FT8 60 s, FT4 30 s; at most 60 % of the
+    height: WSPR), the map of the stations heard under it (WdgGraph::setFtxView, setFtxMap,
+    MicronSDR::ftViewUi). The map (FtxMapView, map/): OpenStreetMap over QGeoView 1.1.0 (LGPL-3.0,
+    with the patches of AetherSDR, src/QGeoView, compiled in: qgeoview.pri); everybody heard on
+    the band for the last minutes (Last N min), the great-circle paths from my locator (Paths),
+    the calls (Calls), the day / night line (Day/night), the map darkened (Dark), the stations
+    that reported my call to PSK Reporter (Heard me, its live MQTT feed: PskHeardMe), Home; the
+    colours by the kind (a new country / a new country on the band / a new call / a new call on
+    the band / worked / calling me / other, from the log), an older station fades; a click shows
+    what it sent, a double click calls it (as a double click on its decode); Clear empties it.
+    The tiles: tile.openstreetmap.org, cached in MicronSDR/osm-tiles (256 MB at most). Its
+    settings: Options.ini, group FT (MapMinutes, MapPaths, MapCalls, MapDayNight, MapDark,
+    MapHeardMe). Not taken from AetherSDR: the weather radar, the city lights, the globe, the
+    OpenGL viewport. New: QGeoView/, map/, FtxMapView.h/.cpp, FtxMapStation.h,
+    PskHeardMe.h/.cpp; changed: FtPanel.h/.cpp (mapStations, mapHome, callStationByCall,
+    stationsChanged, waterfallPeriodsHeight; the worked calls / countries of the log),
+    FtWaterfall.h, WdgGraph.h/.cpp, micronsdr.h/.cpp, MicronSDR.pro, themes/deep_ocean.json
+    (color.map.darkBackground / darkDetail), THIRD_PARTY.md. Run qmake. Before it:
+    design_backup/v415.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

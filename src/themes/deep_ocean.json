@@ -122,6 +122,8 @@
     "color.decoder.sent.text": "#ffdcb4",
     "color.decoder.txrow.background": "#643c00",
     "color.decoder.txrow.text": "#ffe6b4",
+    "color.map.darkBackground": "#05303c",
+    "color.map.darkDetail": "#eee8d5",
     "color.strip.send": "#c62828",
     "color.strip.send.border": "#ff6a6a",
     "color.strip.open": "#6cc56a",

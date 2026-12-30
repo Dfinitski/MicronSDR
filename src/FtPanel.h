@@ -27,6 +27,7 @@
 #include "FtTx.h"
 #include "FtNet.h"
 #include "FtUdp.h"
+#include "FtxMapStation.h"
 
 class QTableWidget;
 class QTableWidgetItem;
@@ -79,6 +80,14 @@ public:
     void txNote(const QString &text);           // a word of the main window on the TX (shown)
     void notePower(double watts);               // the power meter while FTX transmits (the log)
     int waterfallHeight() const { return wfHeight; }
+    // v416 (AetherSDR 1131): the map under the waterfall (FtxMapView) -- the stations heard on
+    // this band for the last maxAgeSec seconds, my place, a station called from the map
+    QVector<FtxMapStation> mapStations(int maxAgeSec) const;
+    bool mapHome(double &lat, double &lon, QString &label) const;
+    void callStationByCall(const QString &call);
+    bool milesShown() const;
+    // v416: the waterfall's height for 4 periods of the mode (its lines: FtUnit, 0.34 s)
+    int waterfallPeriodsHeight() const;
     static const int PANEL_WIDTH = 600;         // (not used: both decoder windows are windows of their own)
 
 signals:
@@ -88,6 +97,7 @@ signals:
     void pttRequest(bool on);           // the transmitter: MOX on / off
     void txRearmed();                   // the message changed just after the start (the same period)
     void txHalted();                    // Halt TX (the remote server: its transmission off now)
+    void stationsChanged();             // v416: the map to be drawn again
 
 protected:
     void closeEvent(QCloseEvent *e) override;
@@ -112,7 +122,13 @@ private:
         double km, az;
         QDateTime last;
         bool cq;
+        // v416 (AetherSDR 1131): for the map -- the band, the last message and its kind
+        QString band, msg;
+        QDateTime heardAt;             // when it was decoded (the clock: Clear)
+        int freq = 0;
+        bool toMe = false, fin = false;
     };
+    QDateTime mapClearedAt;            // v416: Clear empties the map too
     FtUnit *unit;
     PskReporter *psk;
     int curMode;
@@ -193,6 +209,8 @@ private:
     bool ctyLoaded;
     // v415 (for Hide worked, AetherSDR 1191): the calls of the log by band ("CALL|20m")
     QSet<QString> wkCallBand;
+    QSet<QString> wkCall, wkEntBand;   // v416 (the map's colours, AetherSDR 389): the calls, "entity|band"
+    QSet<int> wkEnt;                   //   and the entities of the log
     bool wkLoaded = false;
     void loadWorked();
     void addWorked(const QString &call, const QString &band);
@@ -216,7 +234,9 @@ private:
     QByteArray winGeom;                        // the place of the window (Options.ini FT/WindowGeometry)
     void fillBands();
     void tuneBand();
-    void addStation(const QString &call, const QString &grid, int snr, bool cq, const QDateTime &t);
+    void addStation(const QString &call, const QString &grid, int snr, bool cq, const QDateTime &t,
+                    const QString &band = QString(), const QString &msg = QString(), int freq = 0,
+                    bool toMe = false, bool fin = false);   // v416: band .. fin for the map
     // ---- the transmitter (FtPanelTx.cpp) ----
     FtTx ftx;
     QWidget *wTx;

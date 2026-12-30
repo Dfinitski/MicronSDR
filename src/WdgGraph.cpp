@@ -266,6 +266,39 @@ int WdgGraph::bottomHeight() const
 	return bottomH;
 }
 
+// v416: the FTX view (see WdgGraph.h)
+void WdgGraph::setFtxMap(QWidget *map)
+{
+	ftxMap = map;
+	if(ftxMap)
+	{
+		ftxMap->setParent(ui.WdgGraph);
+		ftxMap->setWindowFlags(Qt::Widget);
+		ftxMap->setVisible(ftxOn);
+	}
+	layoutChildren();
+}
+
+void WdgGraph::setFtxView(bool on)
+{
+	if(ftxOn == on)
+		return;
+	ftxOn = on;
+	pGl->setVisible(!on);
+	dbScale->setVisible(!on);
+	if(panHeader)
+		panHeader->setVisible(!on);
+	if(ftxMap)
+		ftxMap->setVisible(on);
+	layoutChildren();
+}
+
+void WdgGraph::setFtxWaterfallHeight(int h)
+{
+	ftxWfH = qMax(60, h);
+	layoutChildren();
+}
+
 bool WdgGraph::eventFilter(QObject *o, QEvent *e)
 {
 	if(o == bottom && (e->type() == QEvent::Show || e->type() == QEvent::Hide))
@@ -279,6 +312,23 @@ bool WdgGraph::eventFilter(QObject *o, QEvent *e)
 void WdgGraph::layoutChildren()
 {
 	const int W = ui.WdgGraph->width(), H = ui.WdgGraph->height();
+	if(ftxOn)
+	{
+		// v416: the FTX view -- the waterfall on top (4 periods, at most 60 % of the height), the
+		// map under it; the panorama, its dB strip and its buttons hidden (setFtxView)
+		int wh = 0;
+		if(bottom && bottom->isVisibleTo(ui.WdgGraph))
+		{
+			wh = qBound(60, ftxWfH, qMax(60, H * 6 / 10));
+			bottom->setGeometry(0, 0, W, wh);
+		}
+		if(ftxMap)
+		{
+			ftxMap->setGeometry(0, wh, W, qMax(0, H - wh));
+			ftxMap->raise();
+		}
+		return;
+	}
 	int h = 0;
 	if(bottom && bottom->isVisibleTo(ui.WdgGraph))
 	{

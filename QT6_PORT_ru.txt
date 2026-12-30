@@ -1061,6 +1061,26 @@ High DPI
     - RX=TX после Auto seq: частоты RX и TX по звуку держатся равными, какую ни двигай
       (при включении TX = RX); в WSPR нет; FT/RxEqTx.
     FtPanel.h, FtPanel.cpp, FtPanelTx.cpp. До этого: design_backup/v414.
+  v416: вид FTX, как в AetherSDR (его вид FTX, карта сборок 1131, 1164, 1174): пока включен
+    FT8 / FT4 / WSPR, панорама, ее шкала dB и ее кнопки скрыты; водопад FT сверху, высотой в
+    4 периода режима (FT8 60 с, FT4 30 с; не больше 60 % высоты: WSPR), под ним карта
+    услышанных станций (WdgGraph::setFtxView, setFtxMap, MicronSDR::ftViewUi). Карта
+    (FtxMapView, map/): OpenStreetMap на QGeoView 1.1.0 (LGPL-3.0, с патчами AetherSDR,
+    src/QGeoView, компилируется в программу: qgeoview.pri); все услышанные на диапазоне за
+    последние минуты (Last N min), пути по большому кругу от моего локатора (Paths), позывные
+    (Calls), линия день / ночь (Day/night), затемненная карта (Dark), станции, сообщившие мой
+    позывной в PSK Reporter (Heard me, его живой поток MQTT: PskHeardMe), Home; цвета по виду
+    (новая страна / новая страна на диапазоне / новый позывной / новый позывной на диапазоне /
+    сработана / зовет меня / прочие, по логу), старая станция бледнеет; щелчок показывает, что
+    она передала, двойной щелчок - вызов (как двойной щелчок по ее декоду); Clear очищает ее.
+    Тайлы: tile.openstreetmap.org, кэш в MicronSDR/osm-tiles (не больше 256 МБ). Настройки:
+    Options.ini, группа FT (MapMinutes, MapPaths, MapCalls, MapDayNight, MapDark, MapHeardMe).
+    Не взято из AetherSDR: метеорадар, огни городов, глобус, вид OpenGL. Новые: QGeoView/,
+    map/, FtxMapView.h/.cpp, FtxMapStation.h, PskHeardMe.h/.cpp; изменены: FtPanel.h/.cpp
+    (mapStations, mapHome, callStationByCall, stationsChanged, waterfallPeriodsHeight;
+    сработанные позывные / страны из лога), FtWaterfall.h, WdgGraph.h/.cpp, micronsdr.h/.cpp,
+    MicronSDR.pro, themes/deep_ocean.json (color.map.darkBackground / darkDetail),
+    THIRD_PARTY.md. Нужен Run qmake. До этого: design_backup/v415.
   Часть 3: сделана (v286, v287).
 
 Проверить (то, чего не видит компилятор)

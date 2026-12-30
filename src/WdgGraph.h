@@ -45,6 +45,13 @@ public:
     void setBottomWidget(QWidget *w);   // a strip under the panorama (FT: the waterfall of the mode)
     void setBottomHeight(int h);
     int  bottomHeight() const;
+    // v416 (AetherSDR's FTX view): while FTX is on, the panorama and its dB strip hidden: the
+    // FT waterfall (the bottom widget) on top at ftxWfHeight (4 periods of the mode, at most 60 %
+    // of the height), the map (FtxMapView) under it
+    void setFtxMap(QWidget *map);
+    void setFtxView(bool on);
+    void setFtxWaterfallHeight(int h);
+    bool ftxView() const { return ftxOn; }
     bool eventFilter(QObject *o, QEvent *e);
     DbScale *scale() const { return dbScale; }     // v338: the dB / time scale strip
     bool moveWindowBy(QMouseEvent *e);  // v358: a press that moves the popped out window
@@ -73,6 +80,9 @@ public:
     void setFloating(bool on);
 private:
     int bottomH = 170;
+    QPointer<QWidget> ftxMap;           // v416
+    bool ftxOn = false;
+    int ftxWfH = 202;
     void layoutChildren();
 };
 

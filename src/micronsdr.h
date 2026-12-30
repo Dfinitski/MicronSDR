@@ -572,6 +572,7 @@ private:
     void       ftTune(qint64 dial);
     void       ftLockUi(bool lock);
     void       ftModeUi(int mode);
+    void       ftViewUi();                  // v416: the FTX view (the waterfall and the map) or the panorama
     bool     dspTxOpened;
     DspUnit *  dspTx() { return (dspTxOpened && pDspTx) ? pDspTx : pDsp; }
     bool     ensureDspTx();

@@ -19,6 +19,9 @@ INCLUDEPATH += $$PWD/ggmorse/include
 TEMPLATE = app
 
 include(Cat/QextSerialPort/qextserialport.pri)
+# v416: QGeoView (LGPL-3.0), the map library of the FTX map (map/, FtxMapView), compiled in
+include(QGeoView/qgeoview.pri)
+INCLUDEPATH += $$PWD                 # (map/: Theme.h, Version.h)
 
 TRANSLATIONS = MicronSDR_ru.ts
 
@@ -56,6 +59,13 @@ SOURCES += main.cpp\
         FtUnit.cpp \
         FtPanel.cpp \
         PskReporter.cpp \
+        FtxMapView.cpp \
+        PskHeardMe.cpp \
+        map/MapView.cpp \
+        map/MapMarkerItem.cpp \
+        map/MapMarkerBatchItem.cpp \
+        map/MapPathBatchItem.cpp \
+        map/MapTerminatorItem.cpp \
         Js8Panel.cpp \
         Js8PanelTx.cpp \
         CtyDat.cpp \
@@ -149,6 +159,19 @@ HEADERS  += micronsdr.h \
             FtUnit.h \
             FtPanel.h \
             PskReporter.h \
+            FtxMapStation.h \
+            FtxMapView.h \
+            PskHeardMe.h \
+            map/MapView.h \
+            map/MapMarkerItem.h \
+            map/MapMarkerBatchItem.h \
+            map/MapPathBatchItem.h \
+            map/MapTerminatorItem.h \
+            map/MapPathGeometry.h \
+            map/MapHoverPathSelection.h \
+            map/SolarTerminator.h \
+            map/BasemapStyle.h \
+            map/DarkBasemapLayer.h \
             Js8Panel.h \
             CtyDat.h \
             CwSender.h \

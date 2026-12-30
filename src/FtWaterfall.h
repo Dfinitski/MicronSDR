@@ -38,6 +38,7 @@ public:
     void setMode(int mode);             // FtUnit::FT8 / FT4 / WSPR: the band of the signal, the period
     void setRunning(bool on);           // takes the lines of the unit
     void clear();
+    static const int SCALE_PX = 26;     // the frequency scale on top (v416: public, FtPanel)
 
 signals:
     void rxClicked(int hz);
@@ -68,7 +69,6 @@ private:
     Qt::MouseButton freqDrag = Qt::NoButton;    // a button held on the waterfall: its band follows the mouse
     void setFreqAt(int x);
     QRgb pal[256];
-    static const int SCALE_PX = 26;
 
     void onTimer();
     void addLine(const QVector<float> &db, qint64 tMs);

@@ -7,7 +7,9 @@ following parts; their own license files are kept in their folders.
 |---|---|---|---|
 | ExpertSDR A2.1 / OpenExpertSDR (the base of the program) | most of `src/` | Expert Electronics, Valery Mikhaylovsky | GPL-3.0-or-later |
 | WDSP (receiver NB / NR / ANF / EQ, NNR, NR2, transmitter) | `src/WDSP_src/`, `src/win64/libwdsp*.dll` | Warren Pratt, NR0V | GPL-2.0-or-later |
-| AetherSDR (WB window, NNR / DFNNR / NR2 settings, WDSP patches 34 / 35, waterfall) | ported code, marked in the file headers | AetherSDR developers | GPL-3.0 |
+| AetherSDR (WB window, NNR / DFNNR / NR2 settings, WDSP patches 34 / 35, waterfall, the FTX map: `src/map/`, `src/FtxMapView.*`, `src/PskHeardMe.*`) | ported code, marked in the file headers | AetherSDR developers | GPL-3.0 |
+| QGeoView 1.1.0 with the patches of AetherSDR (the map of the FTX mode), compiled in | `src/QGeoView/` | Andrey Yaroshenko and contributors | LGPL-3.0 (`src/QGeoView/LICENSE`) |
+| OpenStreetMap map tiles (downloaded by the FTX map, cached on disk) | not in the repository | OpenStreetMap contributors | ODbL (data), attribution shown on the map |
 | QUISK (the receiver chain QRxChain follows it) | `src/QRxChain.*` | Jim Ahlstrom, N2ADR | GPL-2.0-or-later |
 | WSJT-X 3.0.2 decoders (FT8 / FT4 / WSPR; the multithreaded FT8 decoder is in the library but not used since v410) | `src/FT_src/`, `src/win64/libftx.dll` | Joe Taylor, K1JT, and the WSJT-X team | GPL-3.0 (`src/FT_src/COPYING`) |
 | JS8Call core | `src/JS8_src/`, `src/js8/`, `src/win64/libjs8.dll` | Jordan Sherer, KN4CRD, and the JS8Call developers | GPL-3.0 |

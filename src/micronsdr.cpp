@@ -42,6 +42,7 @@ protected:
     }
 };
 #include "FtWaterfall.h"
+#include "FtxMapView.h"
 #include <QProcess>
 #include <cstring>
 #include <QElapsedTimer>
@@ -1297,6 +1298,22 @@ MicronSDR::MicronSDR(QWidget *parent) :
         // the waterfall of FTX: a strip at the bottom of the panorama (its height: the scale dragged)
         pGraph->setBottomWidget(pFtPanel->waterfall());
         connect(pFtPanel->waterfall(), &FtWaterfall::heightRequested, this, [this](int h) { pGraph->setBottomHeight(h); });
+        // v416 (AetherSDR's FTX view, builds 1131, 1164): the panorama hidden while FT8 / FT4 / WSPR
+        // is on, the waterfall on top (4 periods), the map of the stations heard under it
+        {
+            auto *map = new FtxMap::FtxMapView;
+            FtxMap::FtxMapView::Source src;
+            QPointer<FtPanel> p(pFtPanel);
+            src.stations = [p](int maxAgeSec) { return p ? p->mapStations(maxAgeSec) : QVector<FtxMapStation>(); };
+            src.home = [p](double &lat, double &lon, QString &label) { return p && p->mapHome(lat, lon, label); };
+            src.call = [p](const QString &call) { if(p) p->callStationByCall(call); };
+            src.miles = [p]() { return p && p->milesShown(); };
+            src.band = [p]() { return p ? FtLog::band(p->dialHz()) : QString(); };
+            src.mode = [p]() { return p ? QString::fromLatin1(FtUnit::modeName(p->mode())) : QString(); };
+            map->setSource(src);
+            connect(pFtPanel, &FtPanel::stationsChanged, map, &FtxMap::FtxMapView::refresh);
+            pGraph->setFtxMap(map);
+        }
         // the transmitter of FTX: MOX on / off at its times (the audio: txAudio)
         connect(pFtPanel, &FtPanel::pttRequest, this, [this](bool on) { ftPtt(on); });
         // remote: a new message for the same period, Halt TX - to the transmitter of the server
@@ -7632,6 +7649,7 @@ void MicronSDR::ftExit()
     ftRemoteMode();                     // remote: the FTX of the server off
     ftButtonsUi();
     ftHidePanel();
+    ftViewUi();                         // v416: the panorama back
     ftLockUi(false);
     for(auto it = ftBandSaved.begin(); it != ftBandSaved.end(); ++it)
     {
@@ -7886,6 +7904,17 @@ void MicronSDR::ftModeUi(int mode)
     Q_UNUSED(mode);                     // the mode is shown in the window itself
     ftButtonsUi();
     ftRemoteMode();
+    ftViewUi();                         // v416
+}
+
+// v416: the FTX view of the panorama's place (WdgGraph::setFtxView) while FT8 / FT4 / WSPR is on:
+// the waterfall 4 periods of the mode high, the map under it
+void MicronSDR::ftViewUi()
+{
+    const bool on = ftOn && !ftJs8;
+    if(on)
+        pGraph->setFtxWaterfallHeight(pFtPanel->waterfallPeriodsHeight());
+    pGraph->setFtxView(on);
 }
 
 bool MicronSDR::ftRemoteTx() const
