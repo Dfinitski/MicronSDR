@@ -7,6 +7,6 @@
 #define MICRONSDR_VERSION_H
 
 #define MICRON_APP_NAME "MicronSDR"
-#define MICRON_BUILD "v414"         // build version shown in the window title and in About
+#define MICRON_BUILD "v415"         // build version shown in the window title and in About
 
 #endif

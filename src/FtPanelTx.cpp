@@ -101,6 +101,20 @@ void FtPanel::buildTxUi(QVBoxLayout *v)
     chbAutoSeq = new QCheckBox("Auto seq");
     chbAutoSeq->setToolTip("The answers of the DX choose the next message (as WSJT-X)");
     h->addWidget(chbAutoSeq);
+    chbRxTx = new QCheckBox("RX=TX");        // v415 (AetherSDR 1198)
+    chbRxTx->setToolTip("Receive and transmit on one audio frequency: moving either moves the other\n"
+                        "(on: the TX frequency is set to the RX one)");
+    h->addWidget(chbRxTx);
+    connect(chbRxTx, &QCheckBox::toggled, this, [this](bool on) {
+        if(on && curMode != FtUnit::WSPR)
+        {
+            txFreq = rxFreq;            // RX leads when it is switched on
+            lastSyncRx = rxFreq;
+            lastSyncTx = txFreq;
+            wfSettings();
+        }
+        saveSettings();
+    });
     h->addStretch(1);
     lbTxState = new QLabel;
     lbTxState->setObjectName("txState");     // its look per state: styles/decoders.qss
@@ -228,6 +242,14 @@ void FtPanel::loadTxSettings(QSettings &st)
 {
     chbTx1st->setChecked(st.value("Tx1st", false).toBool());
     chbAutoSeq->setChecked(st.value("AutoSeq", true).toBool());
+    {
+        const QSignalBlocker b(chbRxTx);   // v415 (AetherSDR 1198)
+        chbRxTx->setChecked(st.value("RxEqTx", false).toBool());
+    }
+    if(chbRxTx->isChecked() && curMode != FtUnit::WSPR)
+        txFreq = rxFreq;                // (RxFreq / TxFreq are read before this)
+    lastSyncRx = rxFreq;
+    lastSyncTx = txFreq;
     chbHoldTx->setChecked(st.value("HoldTx", true).toBool());
     chbOff73->setChecked(st.value("DisableTxAfter73", true).toBool());
     sbWatchdog->setValue(st.value("TxWatchdogMin", 6).toInt());
@@ -244,6 +266,7 @@ void FtPanel::saveTxSettings(QSettings &st)
 {
     st.setValue("Tx1st", chbTx1st->isChecked());
     st.setValue("AutoSeq", chbAutoSeq->isChecked());
+    st.setValue("RxEqTx", chbRxTx->isChecked());   // v415 (AetherSDR 1198)
     st.setValue("HoldTx", chbHoldTx->isChecked());
     st.setValue("DisableTxAfter73", chbOff73->isChecked());
     st.setValue("TxWatchdogMin", sbWatchdog->value());
@@ -256,7 +279,7 @@ void FtPanel::saveTxSettings(QSettings &st)
 void FtPanel::txUi()
 {
     const bool w = (curMode == FtUnit::WSPR);
-    for(QWidget *x : std::initializer_list<QWidget *>{ lbDxLbl, leDx, lbGridLbl, leDxGrid, lbRptLbl, sbRpt, chbTx1st, chbAutoSeq })
+    for(QWidget *x : std::initializer_list<QWidget *>{ lbDxLbl, leDx, lbGridLbl, leDxGrid, lbRptLbl, sbRpt, chbTx1st, chbAutoSeq, chbRxTx })
         x->setVisible(!w);
     for(int i = 0; i < 5; i++)
     {
@@ -554,6 +577,8 @@ void FtPanel::addTxRow(const QString &msg, qint64 periodStartMs)
         twAct->setItem(r, c, it);
     }
     twAct->scrollToBottom();
+    if(curMode != FtUnit::WSPR)
+        addRxRow(r, periodStartMs);     // v415 (AetherSDR 1175): my transmissions in the Rx frequency window
 }
 
 // the answer to a message to me: the Tx number (-1: none); done: the QSO is over (73 after my RR73 / 73)
@@ -663,12 +688,14 @@ void FtPanel::autoSeq(qint64 periodStartMs, const QVector<FtUnit::Decode> &list,
 }
 
 // a double click on a decode: that station called
-void FtPanel::callStation(int row)
+// (v415, AetherSDR 1175: or on one in the Rx frequency window, t)
+void FtPanel::callStation(int row, QTableWidget *t)
 {
+    QTableWidget *tb = t ? t : twAct;
     if(curMode == FtUnit::WSPR || row < 0)
         return;
-    QTableWidgetItem *iu = twAct->item(row, 0), *is = twAct->item(row, 1), *iff = twAct->item(row, 3),
-                     *im = twAct->item(row, 4), *ia = twAct->item(row, 5);
+    QTableWidgetItem *iu = tb->item(row, 0), *is = tb->item(row, 1), *iff = tb->item(row, 3),
+                     *im = tb->item(row, 4), *ia = tb->item(row, 5);
     if(!iu || !im || !iff || (ia && ia->text() == "TX") || !iu->data(Qt::UserRole).isValid())
         return;
     const qint64 pstart = iu->data(Qt::UserRole).toLongLong();
@@ -771,6 +798,7 @@ void FtPanel::logQso()
     if(FtLog::append(qso, &why))
     {
         qsoLogged = true;
+        addWorked(qso.call, FtLog::band(qso.freqHz));   // v415: Hide worked knows it at once
         udpQsoLogged();                                 // v407: QSO Logged + Logged ADIF (WSJT-X UDP)
         lbStat->setText(QString("QSO with %1 logged (%2 / %3%4)").arg(qso.call, qso.rstSent, qso.rstRcvd.isEmpty() ? "?" : qso.rstRcvd)
                         .arg(qso.powerW > 0 ? QString(", %1 W").arg(qso.powerW, 0, 'f', 1) : QString()));

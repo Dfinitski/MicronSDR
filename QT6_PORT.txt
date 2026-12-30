@@ -1061,6 +1061,23 @@ Step 5 (rewrite of the panorama drawing without the GL emulation)
   v414: FT settings: "AP decoding" moved from the right of Decoding to the right of "Early decode
   (FT8)", where the MTD was (as AetherSDR build 1158), 12 px after it. FtPanel.cpp. Before it:
   design_backup/v413.
+  v415: the FT window as AetherSDR builds 1175, 1176, 1191, 1198:
+    - the Rx frequency window (as WSJT-X): a table above Band activity with the decodes at the
+      RX frequency (+-10 Hz), the messages to my call (any frequency) and my transmissions; a
+      splitter between the two tables (its place kept: FT/RxWindowSplit); the same columns as
+      Band activity (miles too); a double click calls, a click sets the RX frequency, Clear
+      empties both; a check box "Rx frequency window" in Settings, right of Decoding
+      (FT/RxWindow, on by default); not in WSPR;
+    - the filters of Band activity, a row above it: Show (All / CQ / 73 / To me / CQ / 73 + to
+      me), Hide worked (the CQ / 73 of the calls in the log on this band), DX only (other
+      continents than my call's), a continent, a country / call text; rows hidden, not
+      removed; the messages to my call hidden by Show only; the lines between periods only
+      between rows shown; off in WSPR; FT/ActShow, ActCont, ActHideWorked, ActDxOnly, ActFind.
+      Hide worked reads the log (wsjtx_log.adi) once, a QSO logged is added at once (the
+      colours of the worked stations, AetherSDR build 389, not taken);
+    - RX=TX after Auto seq: the RX and the TX audio frequency kept equal, whichever is moved
+      (switched on: TX = RX); not in WSPR; FT/RxEqTx.
+    FtPanel.h, FtPanel.cpp, FtPanelTx.cpp. Before it: design_backup/v414.
   Part 3: done (v286, v287).
 
 Please check (things a compiler does not see)

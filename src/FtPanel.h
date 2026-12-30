@@ -30,6 +30,7 @@
 
 class QTableWidget;
 class QTableWidgetItem;
+class QSplitter;
 class QComboBox;
 class QLabel;
 class QProgressBar;
@@ -135,6 +136,31 @@ private:
     QLabel *lbUtc, *lbDt, *lbLevel, *lbStat, *lbRx, *lbPsk;
     QProgressBar *pbPeriod;
     QTableWidget *twAct;
+    // v415 (AetherSDR 1175, 1176): the Rx frequency window, as WSJT-X -- a table above Band
+    // activity (the border between the two dragged by hand, kept), shown by a check box of
+    // Settings: the decodes at the RX frequency (+-kRxWinHz), the messages to my call and my
+    // transmissions; a double click calls as in Band activity. Not in WSPR.
+    static const int kRxWinHz = 10;
+    QTableWidget *twRx = nullptr;
+    QSplitter *spAct = nullptr;
+    QCheckBox *chbRxWin = nullptr;
+    qint64 lastPeriodRx = 0;
+    void rxWinUi();
+    void addRxRow(int actRow, qint64 periodStartMs);
+    void addPeriodLine(QTableWidget *t);
+    void syncRxColumns();
+    // v415 (AetherSDR 1191): filters of Band activity above it -- rows hidden, not removed. The
+    // row's kind (kActFlags: callable CQ/73, to me, worked on this band) and its continent
+    // (kActCont) are kept on its message cell.
+    static const int kActFlags = Qt::UserRole + 10;
+    static const int kActCont = Qt::UserRole + 11;
+    enum { ActCallable = 1, ActToMe = 2, ActWorked = 4 };
+    QComboBox *cbActShow = nullptr, *cbActCont = nullptr;
+    QCheckBox *chbActHideWorked = nullptr, *chbActDx = nullptr;
+    QLineEdit *leActFind = nullptr;
+    QWidget *actFilterBar = nullptr;
+    bool actRowShown(int row, const QString &myCont) const;
+    void applyActFilter();
     bool colFitting = false;                   // the columns set by the program (not by hand)
     void fitColumns();
     void onColumnResized(int col, int oldSize, int newSize);
@@ -165,6 +191,11 @@ private:
     QHash<QString, int> pfx;           // prefix -> entity
     QHash<QString, int> exact;         // =CALL -> entity
     bool ctyLoaded;
+    // v415 (for Hide worked, AetherSDR 1191): the calls of the log by band ("CALL|20m")
+    QSet<QString> wkCallBand;
+    bool wkLoaded = false;
+    void loadWorked();
+    void addWorked(const QString &call, const QString &band);
     void loadCty();
     int  entityOf(const QString &call) const;
 
@@ -193,6 +224,12 @@ private:
     QSpinBox *sbRpt;
     QPushButton *pbEnable, *pbHalt, *pbGen;
     QCheckBox *chbTx1st, *chbAutoSeq;
+    // v415 (AetherSDR 1198): "RX=TX" after Auto seq -- the receive and the transmit audio
+    // frequency kept equal: whichever is moved, the other follows (syncRxTx, from wfSettings,
+    // which every change of either goes through). Not in WSPR.
+    QCheckBox *chbRxTx = nullptr;
+    int lastSyncRx = -1, lastSyncTx = -1;
+    void syncRxTx();
     QLabel *lbTxState, *lbDxLbl, *lbGridLbl, *lbRptLbl;
     QLineEdit *leTx[6];
     QPushButton *rbTx[6];
@@ -239,7 +276,7 @@ private:
     void onEncoded(int mode, QString msg, QVector<int> tones, QString sent);
     void autoSeq(qint64 periodStartMs, const QVector<FtUnit::Decode> &list, bool early);
     int  replyFor(const QStringList &w, bool &done) const;
-    void callStation(int row);
+    void callStation(int row, QTableWidget *t = nullptr);   // v415: t (null: Band activity)
     void addTxRow(const QString &msg, qint64 periodStartMs);
     QString encKey(int mode, const QString &m) const { return QString::number(mode) + "|" + m; }
     QString currentTxMsg() const;
